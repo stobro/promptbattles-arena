@@ -34,5 +34,23 @@
    }
   },
   "video": "-c8SiiDt8aY"
+ },
+ {
+  "id": "2026-11-28-pocket-kingdom-dash",
+  "date": "2026-11-28",
+  "title": "Pocket Kingdom Dash",
+  "prompt": "Create a classic 2D side-scrolling platform adventure set in a colourful, whimsical world. The player controls a charming character who runs, jumps across platforms, collects coins, discovers hidden areas and defeats enemies by jumping on them.\n\nInclude floating blocks, breakable obstacles, collectible power-ups, moving platforms, underground passages and secret bonus levels. Each world introduces increasingly challenging obstacles, unique environments and enemies.\n\nThe game should feature responsive movement, momentum-based physics, variable jump heights, smooth camera tracking, cheerful sound effects and vibrant cartoon-style pixel art. Levels should reward exploration, precise timing and creative movement.\n\nMake it easy to learn, difficult to master, and full of playful surprises. Use original characters, environments and level designs.\n\nTechnical frame:\n- It runs in the browser; it targets a modern computer with a dedicated graphics card and should use that power for rich effects (lighting, particles, shaders, parallax layers) while staying at a smooth 60 frames per second.\n- Draw every sprite, tile and background yourself in code (no image files); sounds are synthesised.\n- it is fully playable with the keyboard (and the mouse where that suits the genre), and the controls are shown on screen. It also has a director mode, which is what the video shows: whenever nobody has touched the controls for 3 seconds the game plays itself like its own trailer, skilfully, and within the first 60 seconds it walks through every major feature in turn with a clear on-screen caption for each. The tour: 0-8 s running with momentum and a short and a long jump; 8-16 s coins and a floating block hit from below; 16-24 s stomping enemies; 24-32 s breaking an obstacle and grabbing a power-up; 32-40 s moving platforms with precise timing; 40-48 s dropping into an underground passage; 48-54 s a secret bonus area; 54-60 s a glimpse of the next world with its new enemies.\n\nKnown-good library addresses (optional: any other open-source engine from a public CDN, or none, is fine too):\n- Phaser 3 (complete 2D game framework: sprites, tilemaps, cameras, arcade physics, tweens): load with a script tag from https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.min.js (global Phaser)\n- PixiJS (fast 2D WebGL renderer: sprites, graphics, filters, blend modes): load with a script tag from https://cdn.jsdelivr.net/npm/pixi.js@8.23.0/dist/pixi.min.js (global PIXI); version 8, so create the app with await app.init()\n- Kaplay (tiny beginner-friendly 2D game library (successor of Kaboom) with scenes and components): load with a script tag from https://cdn.jsdelivr.net/npm/kaplay@3001.0.19/dist/kaplay.js (global kaplay)\n- ZzFX (one-kilobyte sound-effect synthesiser for retro bleeps and explosions): load with a script tag from https://cdn.jsdelivr.net/npm/zzfx@1.3.2/ZzFXMicro.min.js (global zzfx)\n- Tone.js (Web Audio synthesis and sequencing: synths, effects, a musical transport): load with a script tag from https://cdn.jsdelivr.net/npm/tone@15.1.22/build/Tone.js (global Tone)",
+  "play_tip": "Arrow keys or A/D to run, Space or W to jump (hold for higher), Shift to run faster.",
+  "models": {
+   "a": {
+    "label": "Claude Fable 5.2",
+    "playable": true
+   },
+   "b": {
+    "label": "Gemini 4 Argon",
+    "playable": true
+   }
+  },
+  "video": null
  }
 ]
