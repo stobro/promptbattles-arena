@@ -17,7 +17,7 @@ header p { color: var(--dim); max-width: 60ch; margin: 14px auto 0; }
 header a { color: var(--gold); }
 main { max-width: 1100px; margin: 0 auto; padding: 16px; display: grid; gap: 18px; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
 article { background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.12); border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 12px; }
-article h2 { margin: 0; font-size: 22px; }
+article h2 { margin: 0; font-size: 22px; } article h2 a { color: inherit; }
 .date { color: var(--dim); font-size: 13px; }
 .tip { color: var(--gold); font-size: 14px; }
 .play { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -43,7 +43,8 @@ fetch("episodes.json", { cache: "no-store" }).then(r => r.json()).then(eps => {
   const list = document.getElementById("list");
   for (const ep of eps.slice().reverse()) {
     const card = el("article");
-    card.append(el("div", "date", ep.date), el("h2", "", ep.title));
+    const h = el("h2"), link = el("a", "", ep.title); link.href = ep.id + "/"; h.append(link);
+    card.append(el("div", "date", ep.date), h);
     if (ep.play_tip) card.append(el("div", "tip", ep.play_tip));
     const play = el("div", "play");
     for (const k of ["a", "b"]) {
