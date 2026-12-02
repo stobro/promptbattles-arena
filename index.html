@@ -47,13 +47,17 @@ fetch("episodes.json", { cache: "no-store" }).then(r => r.json()).then(eps => {
     card.append(el("div", "date", ep.date), h);
     if (ep.play_tip) card.append(el("div", "tip", ep.play_tip));
     const play = el("div", "play");
-    for (const k of ["a", "b"]) {
+    if (ep.format === "realm") {      // three AIs ruled one world: one film of the whole chronicle
+      const a = el("a", "a", "Watch the chronicle"); a.href = ep.id + "/"; play.append(a);
+      play.append(el("span", "", ["a", "b", "c"].map(k => ep.models[k] && ep.models[k].label).filter(Boolean).join(", ")));
+    } else for (const k of ["a", "b"]) {
       const m = ep.models[k];
       if (m.playable) { const a = el("a", k, "Play: " + m.label); a.href = ep.id + "/" + k + ".html"; play.append(a); }
       else play.append(el("span", "", m.label + " shipped nothing"));
     }
     card.append(play);
-    const d = el("details"); d.append(el("summary", "", "The exact prompt"), el("p", "", ep.prompt)); card.append(d);
+    const d = el("details");
+    d.append(el("summary", "", ep.format === "realm" ? "The premise" : "The exact prompt"), el("p", "", ep.prompt)); card.append(d);
     if (ep.video) { const w = el("a", "watch", "Watch the battle"); w.href = "https://youtu.be/" + ep.video; card.append(w); }
     list.append(card);
   }

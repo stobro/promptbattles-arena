@@ -88,5 +88,32 @@
    }
   },
   "video": "BJbF3qlbNnE"
+ },
+ {
+  "id": "2026-12-02-the-last-realm",
+  "date": "2026-12-02",
+  "title": "The Last Realm",
+  "format": "realm",
+  "prompt": "An epic high-fantasy realm in the spirit of the great mythic sagas, seen from above like a hand-painted map come alive: green hill country of small folk with round doors dug into the hills; an ancient silver forest of tall, graceful forest folk in lantern-lit tree halls; snow-capped mountains with carved stone gates where stout miners dig and forge; a white stone city of men on a hill with a harbour on a wide river; old roads, bridges, ruined watchtowers, marshes and a lonely crossroads inn; and in the far east a volcanic wasteland with a black fortress crowned by a burning eye of light. Every name, people and place must be entirely original.",
+  "play_tip": "Watch the whole chronicle, scrub through the years, drag to look around.",
+  "models": {
+   "world": {
+    "label": "Claude Fable 5.2",
+    "playable": true
+   },
+   "a": {
+    "label": "Claude Opus 5.5",
+    "playable": true
+   },
+   "b": {
+    "label": "GPT-6.2 Astra",
+    "playable": true
+   },
+   "c": {
+    "label": "Gemini 4 Argon",
+    "playable": true
+   }
+  },
+  "video": null
  }
 ]
