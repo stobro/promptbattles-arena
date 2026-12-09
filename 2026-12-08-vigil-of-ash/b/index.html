@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>CASTLE MORVATH — Vesper of the Sanguine Eclipse (1991 16-Bit Gothic Action-Platformer)</title>
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #07050c;
+      font-family: monospace;
+    }
+
+    #game-canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      image-rendering: -moz-crisp-edges;
+      image-rendering: -webkit-optimize-contrast;
+      image-rendering: crisp-edges;
+      image-rendering: pixelated;
+      cursor: crosshair;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <script type="module">
+    /**
+     * Master 60Hz Fixed-Timestep Engine Boot & Orchestrator for
+     * CASTLE MORVATH: VESPER OF THE SANGUINE ECLIPSE.
+     */
+    import { FIXED_DT, MAX_FRAME_DT } from './src/data/constants.js';
+    import { clamp } from './src/utils/math.js';
+    import { createSpriteAtlas } from './src/render/sprite_atlas.js';
+    import { GameRenderer } from './src/render/renderer.js';
+    import { AudioEngine } from './src/audio/audio_engine.js';
+    import { InputManager, ACTIONS } from './src/systems/input.js';
+    import { Camera } from './src/systems/camera.js';
+    import { ParticleSystem } from './src/systems/particles.js';
+    import { AtmosphereSystem } from './src/systems/lighting_weather.js';
+    import { WorldLevel } from './src/world/level_builder.js';
+    import { PhysicsSystem } from './src/systems/physics.js';
+    import { ProjectileManager, PickupManager } from './src/entities/projectiles_pickups.js';
+    import { Hunter } from './src/entities/hunter.js';
+    import { EnemyManager } from './src/entities/enemies.js';
+    import { BossMalakor } from './src/entities/boss_malakor.js';
+    import { CombatSystem } from './src/systems/combat.js';
+    import { HudAndMenus, DirectorController } from './src/ui/hud_menus.js';
+
+    class CastleMorvathGame {
+      constructor() {
+        this.canvas = document.getElementById('game-canvas');
+
+        // 1. Procedural 16-bit Pixel-Art Sprite & Tileset Atlas
+        this.atlas = createSpriteAtlas();
+
+        // 2. Adaptive 224p Nearest-Neighbour Framebuffer Renderer
+        this.renderer = new GameRenderer(this.canvas, this.atlas);
+
+        // 3. Web Audio 16-Bit Gothic Sequencer & Sound Effects Engine
+        this.audio = new AudioEngine();
+
+        // 4. Keyboard, Gamepad & Virtual Autopilot Input Manager
+        this.input = new InputManager({ idleTimeout: 3.0 });
+
+        // 5. Dynamic Aspect-Ratio 2D Platformer Camera
+        this.camera = new Camera(this.renderer.width, this.renderer.height);
+
+        // 6. Pooled 16-Bit Particle & Atmospheric Weather Systems
+        this.particles = new ParticleSystem(750);
+        this.atmosphere = new AtmosphereSystem();
+
+        // 7. Interconnected Gothic World Level & Physics Solver
+        this.level = new WorldLevel();
+        this.physics = new PhysicsSystem();
+
+        // 8. Projectiles, Pickups, Hunter, Undead/Castle Enemies & Towering Boss
+        this.projectiles = new ProjectileManager();
+        this.pickups = new PickupManager();
+        this.hunter = new Hunter(64, 142);
+        this.enemies = new EnemyManager(this.level);
+        this.boss = new BossMalakor(this.level);
+
+        // 9. Combat Hitbox/Hurtbox Resolver, HUD & 60s Director Mode Controller
+        this.combat = new CombatSystem();
+        this.hud = new HudAndMenus();
+        this.director = new DirectorController();
+
+        // Simulation clock state
+        this.elapsedTime = 0;
+        this.accumulator = 0;
+        this.lastTimestamp = performance.now();
+        this.lastZoneId = null;
+
+        this._initGameWorld();
+        this._bindWindowResize();
+      }
+
+      _initGameWorld() {
+        const startZone = this.level.getZoneAt(this.hunter.centerX);
+        if (startZone) {
+          this.lastZoneId = startZone.id;
+          this.camera.setZoneBounds(startZone, false);
+        }
+        this.camera.snapToTarget(this.hunter, this.level);
+
+        // Start 60-second Director Mode showcase immediately on page load
+        this.director.startShowcase(0, this.getContext());
+        this.audio.triggerOrganChordIntro();
+        this.atmosphere.triggerLightning(180, 1.0, this.audio, this.camera, false);
+      }
+
+      _bindWindowResize() {
+        window.addEventListener('resize', () => {
+          this.renderer.handleResize(this.camera);
+        });
+      }
+
+      getContext() {
+        return {
+          time: this.elapsedTime,
+          input: this.input,
+          camera: this.camera,
+          level: this.level,
+          physics: this.physics,
+          hunter: this.hunter,
+          enemies: this.enemies,
+          boss: this.boss,
+          projectiles: this.projectiles,
+          pickups: this.pickups,
+          particles: this.particles,
+          atmosphere: this.atmosphere,
+          combat: this.combat,
+          audio: this.audio,
+          hud: this.hud,
+          atlas: this.atlas
+        };
+      }
+
+      /**
+       * Steps the deterministic 60Hz game simulation by `FIXED_DT`.
+       */
+      stepSimulation(rawDt) {
+        // 1. Poll hardware keyboard/gamepad & update idle timer
+        this.input.update(rawDt);
+
+        // Toggle audio mute with M
+        if (this.input.humanPressed[ACTIONS.MUTE]) {
+          this.audio.toggleMute();
+        }
+
+        // Toggle Pause with Enter / Start when human is playing
+        if (this.input.humanActive && this.input.humanPressed[ACTIONS.PAUSE]) {
+          this.hud.paused = !this.hud.paused;
+          this.audio.playSfx('UI_PAUSE');
+        }
+
+        if (this.hud.paused) {
+          this.audio.update(rawDt);
+          return;
+        }
+
+        const context = this.getContext();
+
+        // 2. Update 60s Director Mode Autopilot (if idle >= 3s or from page load)
+        this.director.update(rawDt, context);
+
+        // 3. Evaluate Hit-Stop & Slow-Motion time scaling
+        const simDt = this.combat.updateTimers(rawDt);
+        this.elapsedTime += rawDt;
+
+        if (simDt > 0) {
+          // 4. Update World Level, Gimmicks, Candles & Affine Rotating Chamber
+          this.level.update(
+            simDt,
+            this.hunter,
+            this.particles,
+            this.audio,
+            this.camera,
+            this.pickups
+          );
+
+          // 5. Update Hunter Movement, 8-Way Whip, Free-Whirl, Grapple & Sub-Weapons
+          this.hunter.update(simDt, context);
+
+          // 6. Trigger Boss Encounter when Hunter enters the Sanctum of the Seraph
+          if (
+            !this.boss.encounterStarted &&
+            this.level.bossArena &&
+            this.hunter.centerX >= this.level.bossArena.triggerX
+          ) {
+            this.boss.startEncounter(this.level, this.audio, this.camera, this.particles);
+          }
+
+          // 7. Update Undead/Castle Enemies & Towering Boss Malakor
+          this.enemies.update(simDt, context);
+          this.boss.update(simDt, context);
+
+          // 8. Update Sub-Weapon Projectiles, Enemy Projectiles & Collectible Pickups
+          this.projectiles.update(simDt, context);
+          this.pickups.update(simDt, context);
+
+          // 9. Resolve All Whip, Sub-Weapon, Candle, Secret Wall, Enemy & Boss Collisions
+          this.combat.resolve(context);
+
+          // 10. Handle Manual Player Respawn at Active Checkpoint if Fallen
+          if (this.hunter.dead && !this.director.active && this.hunter.deathTimer <= 0) {
+            const cp = this.level.getActiveCheckpoint();
+            this.hunter.respawn(cp ? cp.x : 64, cp ? cp.y : 142, cp ? cp.facing : 1);
+            this.enemies.resetZoneEnemies(this.level.currentZone.id);
+            if (this.boss.encounterStarted && !this.boss.dead) {
+              this.boss.reset(this.level);
+            }
+            this.camera.snapToTarget(this.hunter, this.level);
+          }
+
+          // 11. Trigger Stage Clear when the Boss Soul Orb is collected
+          if (this.hunter.victory && !this.hud.stageClearActive) {
+            this.hud.stageClearActive = true;
+            this.audio.playMusic('VICTORY_FANFARE');
+          }
+        }
+
+        // 12. Update Zone Camera Bounds & Music Transitions during manual play
+        const activeZone = this.level.currentZone;
+        if (activeZone && activeZone.id !== this.lastZoneId) {
+          this.lastZoneId = activeZone.id;
+          if (this.level.bossArena && this.level.bossArena.locked) {
+            this.camera.setZoneBounds(this.level.bossArena.bounds, true);
+          } else {
+            this.camera.setZoneBounds(activeZone.bounds, true);
+          }
+          if (!this.director.active && activeZone.musicTrack) {
+            this.audio.playMusic(activeZone.musicTrack);
+          }
+        } else if (this.level.bossArena && this.level.bossArena.locked) {
+          this.camera.setZoneBounds(this.level.bossArena.bounds, true);
+        }
+
+        // 13. Update Camera, Pooled Particles, Weather/Lighting, HUD & Audio Sequencer
+        this.camera.update(rawDt, this.hunter, this.level, this.boss);
+        this.particles.update(simDt > 0 ? simDt : rawDt * 0.5, this.level);
+        this.atmosphere.update(rawDt, this.camera, this.level, this.particles, this.audio);
+        this.hud.update(rawDt, context);
+        this.audio.update(rawDt);
+      }
+
+      /**
+       * Renders the current frame to the 224p internal framebuffer and scales to window.
+       */
+      renderFrame() {
+        const isIntroWindow =
+          this.director.active && this.director.timelineTime < 5.8;
+        const titleAlpha = isIntroWindow
+          ? clamp(
+              Math.min(
+                this.director.timelineTime / 0.45,
+                (5.8 - this.director.timelineTime) / 0.55
+              ),
+              0,
+              1
+            )
+          : 0;
+
+        this.renderer.render({
+          time: this.elapsedTime,
+          camera: this.camera,
+          level: this.level,
+          hunter: this.hunter,
+          enemies: this.enemies,
+          boss: this.boss,
+          projectiles: this.projectiles,
+          pickups: this.pickups,
+          particles: this.particles,
+          atmosphere: this.atmosphere,
+          hud: this.hud,
+          atlas: this.atlas,
+          audio: this.audio,
+          directorMode: this.director.active,
+          directorTime: this.director.timelineTime,
+          showTitleLogo: isIntroWindow,
+          titleLogoAlpha: titleAlpha
+        });
+      }
+
+      start() {
+        const loop = (now) => {
+          requestAnimationFrame(loop);
+
+          const frameDt = clamp((now - this.lastTimestamp) * 0.001, 0, MAX_FRAME_DT);
+          this.lastTimestamp = now;
+          this.accumulator += frameDt;
+
+          let steps = 0;
+          while (this.accumulator >= FIXED_DT && steps < 4) {
+            try {
+              this.stepSimulation(FIXED_DT);
+            } catch (err) {
+              console.error('Simulation step error recovered:', err);
+            }
+            this.accumulator -= FIXED_DT;
+            steps++;
+          }
+
+          try {
+            this.renderFrame();
+          } catch (err) {
+            console.error('Render frame error recovered:', err);
+          }
+        };
+
+        requestAnimationFrame(loop);
+      }
+    }
+
+    // Boot immediately on module load
+    const game = new CastleMorvathGame();
+    game.start();
+  </script>
+</body>
+</html>

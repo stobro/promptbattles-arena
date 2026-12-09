@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#161a31">
+  <meta name="description" content="Mournglass — a gothic chain-action platformer. Follow Ysra Venn to the court of the Many-Paned Heir, or take command of the hunter.">
+  <title>Mournglass</title>
+  <link rel="stylesheet" href="./style.css">
+  <link rel="modulepreload" href="./src/core/loop.js">
+  <link rel="modulepreload" href="./src/render/resources.js">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <canvas id="mournglass" width="320" height="224" tabindex="0"
+          role="application" aria-label="Mournglass" aria-describedby="controls">
+    Mournglass requires JavaScript and a browser with Canvas 2D support.
+  </canvas>
+  <p id="controls" hidden>
+    The director plays automatically. Use a control to take over.
+    Arrow keys or WASD move and aim; Down crouches. Z or J jumps.
+    X or K strikes in the held direction, including diagonals. Hold strike
+    to swing the chain freely. Aim up and strike near a ring to grapple;
+    release strike to let go. C or L throws the equipped secondary weapon.
+    V switches weapons. Enter pauses or resumes.
+    On a standard gamepad, use the left stick or D-pad to move and aim,
+    the south button to jump, west to strike, east to throw, north to switch,
+    and Start to pause. The pause menu includes volume and reduced flashes.
+  </p>
+</body>
+</html>
