@@ -18,8 +18,11 @@
 //    quads (so it reads as a volume from any angle) plus a pooled point light
 //    with fast decay — never a flat star polygon
 // A restrained warm fill light travels with the camera so the gun's PBR
-// surfaces read without blowing them out to white. Weapon switching raises
-// the new model from below with a switch audio sting.
+// surfaces read without blowing them out: it is kept very dim (the polymer
+// furniture sits centimetres from it, and anything brighter clipped the
+// stock and pump into pale white planks on screen).
+// Weapon switching raises the new model from below with a switch audio
+// sting.
 // ============================================================================
 
 import * as THREE from 'three';
@@ -142,6 +145,9 @@ export class WeaponView {
     this.flash2.renderOrder = 9;
     this.root.add(this.flash2);
 
+    // Pooled muzzle light: created once, always in the scene, faded through
+    // intensity only (a visibility toggle would change the light count and
+    // recompile every shader mid-fight).
     this.muzzleLight = new THREE.PointLight(COLORS.muzzle, 0, 8, 2);
     this.muzzleLight.castShadow = false;
     this.root.add(this.muzzleLight);
@@ -150,11 +156,12 @@ export class WeaponView {
     this._flashBase = 0.3;
 
     // Dedicated view-model fill light: a gentle warm lamp travelling with the
-    // camera, seated right beside the weapon so its PBR surfaces always
-    // read. Kept restrained so metal keeps its tone instead of clipping to
-    // white under sustained fire.
-    this.viewLight = new THREE.PointLight(0xfff1de, 1.15, 2.0, 2);
-    this.viewLight.position.set(0.36, 0.08, -0.5);
+    // camera. Kept VERY dim and seated clear of the furniture: the stock and
+    // pump sit centimetres from it, and at its old 0.3 intensity inverse-
+    // square falloff plus bloom clipped them into pale white planks. At 0.12
+    // it only lifts the metal out of shadow.
+    this.viewLight = new THREE.PointLight(0xfff1de, 0.12, 1.7, 2);
+    this.viewLight.position.set(0.3, 0.1, -0.42);
     this.viewLight.castShadow = false;
     this.root.add(this.viewLight);
 
@@ -309,7 +316,9 @@ export class WeaponView {
     this.flash2.scale.setScalar(s * 0.8);
     this.flash.visible = true;
     this.flash2.visible = true;
-    this.flashMat.opacity = 0.95;
+    // Opacity held below full so sustained automatic fire cannot stack the
+    // additive quads into a screen wash under bloom.
+    this.flashMat.opacity = 0.8;
     this.muzzleLight.position.set(mx, my, mz - 0.15);
     this.muzzleLight.intensity = this._muzzleBase;
   }
@@ -428,10 +437,10 @@ export class WeaponView {
       this._muzzleT -= dt;
       const k = clamp(this._muzzleT / TUNING.fx.muzzleLightTime, 0, 1);
       this.muzzleLight.intensity = this._muzzleBase * k;
-      this.flashMat.opacity = 0.95 * k;
-      // Brief swell capped at 25% so the flash never balloons.
-      this.flash.scale.setScalar(this._flashBase * (1.25 - 0.25 * k));
-      this.flash2.scale.setScalar(this._flashBase * 0.8 * (1.25 - 0.25 * k));
+      this.flashMat.opacity = 0.8 * k;
+      // Brief swell capped at 12% so the flash never balloons.
+      this.flash.scale.setScalar(this._flashBase * (1.12 - 0.12 * k));
+      this.flash2.scale.setScalar(this._flashBase * 0.8 * (1.12 - 0.12 * k));
       if (this._muzzleT <= 0) {
         this.flash.visible = false;
         this.flash2.visible = false;

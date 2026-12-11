@@ -3,7 +3,8 @@ import {
   beveledBox,
   gratingGeometry,
   pipeBetween,
-  mergeStatic
+  mergeStatic,
+  boneSpireGeometry
 } from '../render/geometry.js';
 import { RNG, clamp, pointInAABB } from '../core/math.js';
 import { dressRoom } from './dressing.js';
@@ -37,7 +38,17 @@ function midpoint(min, max) {
   ];
 }
 
-function architecturalBoxGeometry(width, height, depth, texelsPerMetre = 0.32) {
+function scaleGeometryUV(geometry, repeatU, repeatV) {
+  const uv = geometry?.attributes?.uv;
+  if (!uv) return geometry;
+  for (let i = 0; i < uv.count; i++) {
+    uv.setXY(i, uv.getX(i) * repeatU, uv.getY(i) * repeatV);
+  }
+  uv.needsUpdate = true;
+  return geometry;
+}
+
+function architecturalBoxGeometry(width, height, depth, texelsPerMetre = 0.5) {
   const geometry = new THREE.BoxGeometry(width, height, depth);
   const normals = geometry.attributes.normal;
   const uvs = geometry.attributes.uv;
@@ -68,10 +79,6 @@ function architecturalBoxGeometry(width, height, depth, texelsPerMetre = 0.32) {
   return geometry;
 }
 
-/**
- * Large-scale world-space variation breaks the identical three-metre texture
- * repeat. Roughness is kept in a brushed-metal range instead of a mirror one.
- */
 function prepareArchitecturalMaterials(materials) {
   const settings = {
     metal: [0x929da2, 0.74],
@@ -198,11 +205,21 @@ class RoomBatch {
     this.entries.get(materialName).push({ geometry, position, rotation, scale });
   }
 
-  box(materialName, min, max, texelDensity = 0.32) {
+  box(materialName, min, max, texelDensity = null) {
     const [width, height, depth] = dimensions(min, max);
+    const density = texelDensity ?? ({
+      grating: 0.78,
+      basalt: 0.58,
+      scorched: 0.56,
+      concrete: 0.42,
+      metal: 0.54,
+      paintedMetal: 0.5,
+      blackMetal: 0.52,
+      hotMetal: 0.52
+    }[materialName] || 0.5);
     this.add(
       materialName,
-      architecturalBoxGeometry(width, height, depth, texelDensity),
+      architecturalBoxGeometry(width, height, depth, density),
       midpoint(min, max)
     );
   }
@@ -545,10 +562,10 @@ export class LevelBuilder {
       for (let i = 0; i < sections; i++) {
         const a = crossMin + (i / sections) * length;
         const b = crossMin + ((i + 1) / sections) * length;
-        const fullHeight = yMax - yMin;
+        const fullHeight = primary.openSky ? Math.min(yMax - yMin, 13.5) : yMax - yMin;
         const jaggedHeight = clamp(
           fullHeight * rng.range(0.38, 0.83) + Math.sin(i * 2.7) * 1.4,
-          4,
+          primary.openSky ? 4.5 : 4,
           fullHeight
         );
         const min = axis === 'z'
@@ -654,6 +671,113 @@ export class LevelBuilder {
     batch.flush();
   }
 
+  buildBreachCover(world, collider, batch) {
+    const { min, max, id, material = 'basalt' } = collider;
+    const [width, height, depth] = dimensions(min, max);
+    const rng = world.rng.fork(id.length * 7919);
+    const centre = midpoint(min, max);
+    const osseous = material === 'bone';
+
+    const addRock = (position, scale, materialName) => {
+      const geometry = new THREE.DodecahedronGeometry(1, 1);
+      const positions = geometry.attributes.position;
+      for (let i = 0; i < positions.count; i++) {
+        const amount = rng.range(0.84, 1.16);
+        positions.setXYZ(
+          i,
+          positions.getX(i) * amount,
+          positions.getY(i) * rng.range(0.9, 1.1),
+          positions.getZ(i) * amount
+        );
+      }
+      geometry.computeVertexNormals();
+      batch.add(
+        materialName,
+        geometry,
+        position,
+        [rng.range(-0.4, 0.4), rng.range(0, Math.PI * 2), rng.range(-0.3, 0.3)],
+        scale
+      );
+    };
+
+    for (let i = 0; i < 7; i++) {
+      const scale = [
+        width * rng.range(0.2, 0.34),
+        height * rng.range(0.22, 0.4),
+        depth * rng.range(0.22, 0.38)
+      ];
+      addRock(
+        [
+          centre[0] + rng.range(-width * 0.28, width * 0.28),
+          min[1] + scale[1] * rng.range(0.7, 1.3) + (i > 4 ? height * 0.32 : 0),
+          centre[2] + rng.range(-depth * 0.27, depth * 0.27)
+        ],
+        scale,
+        i % 3 === 0 ? 'scorched' : 'basalt'
+      );
+    }
+
+    if (osseous) {
+      for (let i = 0; i < 7; i++) {
+        const side = i % 2 ? 1 : -1;
+        batch.add(
+          'bone',
+          boneSpireGeometry(height * rng.range(0.65, 1.2), 8100 + i + id.length),
+          [
+            centre[0] + side * width * rng.range(0.08, 0.35),
+            min[1] + height * rng.range(0.08, 0.35),
+            centre[2] + rng.range(-depth * 0.3, depth * 0.3)
+          ],
+          [rng.range(-0.25, 0.25), rng.range(0, Math.PI * 2), side * rng.range(0.15, 0.48)],
+          rng.range(0.75, 1.25)
+        );
+      }
+    }
+
+    const frontZ = max[2] + 0.035;
+    for (let i = 0; i < 3; i++) {
+      const x = centre[0] + rng.range(-width * 0.25, width * 0.25);
+      batch.add(
+        'emissiveRed',
+        pipeBetween(
+          [x, min[1] + height * 0.15, frontZ],
+          [x + rng.range(-0.35, 0.35), min[1] + height * rng.range(0.55, 0.85), frontZ],
+          0.012,
+          5
+        )
+      );
+    }
+  }
+
+  buildBreachDais(world, collider, batch) {
+    const { min, max } = collider;
+    const [width, height, depth] = dimensions(min, max);
+    const centre = midpoint(min, max);
+    batch.add('basalt', beveledBox(width, height, depth, 0.28, 3), centre);
+    const rng = world.rng.fork(0xda15);
+
+    for (let i = 0; i < 20; i++) {
+      const angle = (i / 20) * Math.PI * 2;
+      const x = centre[0] + Math.cos(angle) * width * 0.49;
+      const z = centre[2] + Math.sin(angle) * depth * 0.49;
+      batch.add(
+        i % 4 === 0 ? 'scorched' : 'basalt',
+        new THREE.DodecahedronGeometry(rng.range(0.28, 0.58), 0),
+        [x, max[1] - 0.15, z],
+        [rng.next(), rng.next(), rng.next()],
+        [1.25, 0.65, 1]
+      );
+      if (i % 3 === 0) {
+        batch.add(
+          'bone',
+          boneSpireGeometry(rng.range(0.7, 1.5), 9200 + i),
+          [x, max[1] - 0.08, z],
+          [Math.cos(angle) * 0.5, angle, -Math.sin(angle) * 0.5]
+        );
+      }
+    }
+  }
+
   buildAuthoredCollider(world, collider) {
     const { min, max, roomId, material = 'metal' } = collider;
     const batch = world.batch(roomId);
@@ -664,9 +788,24 @@ export class LevelBuilder {
     });
     handle.meta.levelCollider = collider;
 
-    // The collision volume surrounds the detailed cylindrical reactor. Drawing
-    // the volume itself hid the entire assembly inside a red crate monolith.
-    if (collider.id === 'reactor_core') {
+    if (
+      collider.id === 'reactor_core' ||
+      collider.id === 'reactor_console_w' ||
+      collider.id === 'reactor_console_e' ||
+      collider.id === 'foundry_pump_w' ||
+      collider.id === 'foundry_pump_e'
+    ) {
+      batch.flush();
+      return;
+    }
+
+    if (collider.id?.startsWith('breach_cover_')) {
+      this.buildBreachCover(world, collider, batch);
+      batch.flush();
+      return;
+    }
+    if (collider.id === 'breach_dais') {
+      this.buildBreachDais(world, collider, batch);
       batch.flush();
       return;
     }
@@ -675,9 +814,11 @@ export class LevelBuilder {
       const width = max[0] - min[0];
       const depth = max[2] - min[2];
       const centre = midpoint(min, max);
+      const grate = gratingGeometry(width, depth, 0.32);
+      scaleGeometryUV(grate, Math.max(1, width * 0.72), Math.max(1, depth * 0.72));
       batch.add(
         'grating',
-        gratingGeometry(width, depth, 0.38),
+        grate,
         [centre[0], max[1], centre[2]],
         [-Math.PI / 2, 0, 0]
       );
@@ -687,16 +828,20 @@ export class LevelBuilder {
       const railHeight = max[1] + 1.05;
       if (longZ) {
         for (const x of [min[0] + 0.08, max[0] - 0.08]) {
-          batch.add('metal', pipeBetween([x, railHeight, min[2]], [x, railHeight, max[2]], 0.045, 8));
+          batch.add('metal', pipeBetween([x, railHeight, min[2]], [x, railHeight, max[2]], 0.045, 10));
+          batch.add('emissiveOrange', pipeBetween([x, max[1] + 0.055, min[2]], [x, max[1] + 0.055, max[2]], 0.012, 6));
           for (let z = min[2]; z <= max[2]; z += 3.2) {
             batch.add('blackMetal', pipeBetween([x, max[1], z], [x, railHeight, z], 0.055, 8));
+            batch.add('emissiveOrange', beveledBox(0.1, 0.045, 0.22, 0.008), [x, max[1] + 0.08, z]);
           }
         }
       } else {
         for (const z of [min[2] + 0.08, max[2] - 0.08]) {
-          batch.add('metal', pipeBetween([min[0], railHeight, z], [max[0], railHeight, z], 0.045, 8));
+          batch.add('metal', pipeBetween([min[0], railHeight, z], [max[0], railHeight, z], 0.045, 10));
+          batch.add('emissiveOrange', pipeBetween([min[0], max[1] + 0.055, z], [max[0], max[1] + 0.055, z], 0.012, 6));
           for (let x = min[0]; x <= max[0]; x += 3.2) {
             batch.add('blackMetal', pipeBetween([x, max[1], z], [x, railHeight, z], 0.055, 8));
+            batch.add('emissiveOrange', beveledBox(0.22, 0.045, 0.1, 0.008), [x, max[1] + 0.08, z]);
           }
         }
       }
@@ -730,6 +875,7 @@ export class LevelBuilder {
       Math.max(1, Math.floor(width / 2)),
       Math.max(1, Math.floor(depth / 2))
     );
+    scaleGeometryUV(geometry, Math.max(1, width * 0.42), Math.max(1, depth * 0.42));
     const materialName = lava.variant === 'river' ? 'lava' : `lava_${lava.variant || 'river'}`;
     const material = this.materials.get(materialName);
     const surface = new THREE.Mesh(geometry, material);

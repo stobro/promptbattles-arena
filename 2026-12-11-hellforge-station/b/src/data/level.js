@@ -139,7 +139,7 @@ export const LEVEL = {
       { pos: [-17, 0, 20], size: [2.5, 3.4, 2.5], glow: 'warning' },
     ],
     lightRig: [
-      { pos: [0, 10, 14], color: 'lavaMid', intensity: 240, dist: 44, flicker: 0.1, lava: true },
+      { pos: [0, 10, 14], color: 'lavaMid', intensity: 200, dist: 44, flicker: 0.1, lava: true },
       { pos: [-10, 3, 8], color: 'lavaHot', intensity: 120, dist: 20, flicker: 0.35, lava: true },
       { pos: [10, 3, 22], color: 'lavaHot', intensity: 120, dist: 20, flicker: 0.3, lava: true },
       { pos: [0, 3, 13.5], color: 'lavaHot', intensity: 95, dist: 17, flicker: 0.4, lava: true },
@@ -208,11 +208,14 @@ export const LEVEL = {
       width: 7,
       height: 6,
     },
+    // The chamber sits under a burning sky that already floods the frame:
+    // the rig is tuned to sculpt silhouettes, not to stack on the dome, or
+    // every boss-fight frame washes to orange-white.
     lightRig: [
-      { pos: [0, 20, 62], color: 'lavaMid', intensity: 330, dist: 64, flicker: 0.15, lava: true },
-      { pos: [0, 2, 62], color: 'fireball', intensity: 230, dist: 32, flicker: 0.3, lava: true },
-      { pos: [-18, 3, 42], color: 'fleshPulse', intensity: 95, dist: 20, flicker: 0.25, lava: true },
-      { pos: [16, 3, 48], color: 'fleshPulse', intensity: 100, dist: 20, flicker: 0.25, lava: true },
+      { pos: [0, 20, 62], color: 'lavaMid', intensity: 210, dist: 64, flicker: 0.15, lava: true },
+      { pos: [0, 2, 62], color: 'fireball', intensity: 150, dist: 32, flicker: 0.3, lava: true },
+      { pos: [-18, 3, 42], color: 'fleshPulse', intensity: 70, dist: 20, flicker: 0.25, lava: true },
+      { pos: [16, 3, 48], color: 'fleshPulse', intensity: 75, dist: 20, flicker: 0.25, lava: true },
       { pos: [0, 3, 82], color: 'exitLight', intensity: 60, dist: 24, flicker: 0 },
     ],
     spawnPortals: [

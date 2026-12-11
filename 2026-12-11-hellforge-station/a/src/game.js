@@ -97,6 +97,7 @@ export class Game {
 
     this.input = new Input(this.canvas);
     this.input.attach();
+    this.input.pointerLockOnClick = false;
     this.particles = new ParticleSystem(this.scene, this.camera, this.materials);
     this.decals = new DecalSystem(this.scene, this.materials, EFFECT_TUNING.maxDecals);
     this.post = createPost(this.renderer, this.scene, this.camera);
@@ -139,6 +140,7 @@ export class Game {
     );
     this.warden = new Warden(this.enemyFactory, this.scene, this.projectiles, this.events);
     this.encounters = new EncounterSystem(this.enemies, this.warden, this.doors, this.events);
+    this.encounters.directorMode = true;
 
     this.weapons.setCombatTargets(this.enemies, this.warden);
     this.projectiles.setCombatTargets(this.player, this.enemies, this.warden);
@@ -268,6 +270,8 @@ export class Game {
     if (!this.initialized || this.started || this.disposed) return this;
     this.started = true;
     this.mode = 'director';
+    this.encounters.directorMode = true;
+    this.input.pointerLockOnClick = false;
     this.hud.setMode('director');
     this.input.setEnabled(true);
     this.director.start();
@@ -490,6 +494,8 @@ export class Game {
     if (this.mode === 'director') {
       this.director.stop();
       this.mode = 'player';
+      this.encounters.directorMode = false;
+      this.input.pointerLockOnClick = true;
       this.time.setScale(1);
       this.slowMotionRemaining = 0;
       this.encounters.reset();
@@ -513,8 +519,10 @@ export class Game {
       this.input.setEnabled(true);
     } else {
       this.input.setEnabled(true);
+      this.input.pointerLockOnClick = false;
       if (document.pointerLockElement) document.exitPointerLock?.();
       this.mode = 'director';
+      this.encounters.directorMode = true;
       this.time.resetDirector();
       this.hud.reset();
       this.hud.setMode('director');
@@ -527,6 +535,8 @@ export class Game {
     this.deathTimer = 0;
     this.slowMotionRemaining = 0;
     this.time.setScale(1);
+    this.encounters.directorMode = this.mode === 'director';
+    this.input.pointerLockOnClick = this.mode === 'player';
 
     if (this.mode === 'director') {
       this.time.resetDirector();

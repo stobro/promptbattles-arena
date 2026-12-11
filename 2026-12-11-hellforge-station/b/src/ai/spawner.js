@@ -18,6 +18,11 @@
 //    and radial damage all read; spawner.update() steps every enemy
 //  - spawnEnemy()/spawnBoss()/clearAll() are the handles the director drives
 //    during the scripted tour
+// The pooled portal lights are created ONCE at startup and stay permanently
+// in the scene (intensity 0 when idle): toggling a light's visibility changes
+// the scene's light count and forces every shader to recompile, so the flash
+// slots are faded through intensity only — the light count never changes
+// during play.
 // ============================================================================
 
 import * as THREE from 'three';
@@ -54,11 +59,14 @@ export class Spawner {
     this.bossDelayT = -1;
     this.bossDeadFlag = false;
 
-    // Teleport portal flashes: pooled lights, decayed every update.
+    // Teleport portal flashes: pooled lights created once and ALWAYS
+    // visible (intensity 0 at rest). Fading via intensity only keeps the
+    // scene's light count constant, so no shader ever recompiles when a
+    // wave pours in. Decayed every update.
     this.portalLights = [];
     for (let i = 0; i < PORTAL_LIGHTS; i++) {
       const light = new THREE.PointLight(COLORS.fireball, 0, 13, 2);
-      light.visible = false;
+      light.visible = true;
       ctx.scene.add(light);
       this.portalLights.push({ light, life: 0 });
     }
@@ -140,7 +148,6 @@ export class Spawner {
     slot.life = 0.35;
     slot.light.position.set(pos[0], pos[1] + 1.1, pos[2]);
     slot.light.intensity = 70;
-    slot.light.visible = true;
     if (ctx.particles) {
       ctx.particles.spawn('ember', [pos[0], pos[1] + 0.8, pos[2]], {
         count: 12, dir: [0, 1, 0], spread: 1.2, speed: [1.5, 4.5],
@@ -165,7 +172,6 @@ export class Spawner {
       const k = Math.max(0, slot.life / 0.35);
       slot.light.intensity = 70 * k * k;
       if (slot.life <= 0) {
-        slot.light.visible = false;
         slot.light.intensity = 0;
       }
     }
@@ -392,7 +398,6 @@ export class Spawner {
     this.clearedSet.clear();
     for (const slot of this.portalLights) {
       slot.life = 0;
-      slot.light.visible = false;
       slot.light.intensity = 0;
     }
   }

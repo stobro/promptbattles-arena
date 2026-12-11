@@ -11,7 +11,6 @@ const _direction = new THREE.Vector3();
 const _centre = new THREE.Vector3();
 const _point = new THREE.Vector3();
 const _normal = new THREE.Vector3();
-const _impulse = new THREE.Vector3();
 const _velocity = new THREE.Vector3();
 const FORWARD = new THREE.Vector3(0, 0, 1);
 
@@ -183,6 +182,55 @@ function segmentSphereHit(origin, delta, centre, radius) {
   return { distance, point, normal };
 }
 
+function makeEnergyTexture(type) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 128;
+  const context = canvas.getContext('2d');
+  const plasma = type === 'plasma';
+  const centre = 64;
+
+  const gradient = context.createRadialGradient(centre, centre, 0, centre, centre, 62);
+  if (plasma) {
+    gradient.addColorStop(0, 'rgba(235,253,255,1)');
+    gradient.addColorStop(0.1, 'rgba(120,230,255,.96)');
+    gradient.addColorStop(0.28, 'rgba(25,160,255,.52)');
+    gradient.addColorStop(0.62, 'rgba(0,85,255,.12)');
+    gradient.addColorStop(1, 'rgba(0,30,120,0)');
+  } else {
+    gradient.addColorStop(0, 'rgba(255,246,204,1)');
+    gradient.addColorStop(0.1, 'rgba(255,184,74,.96)');
+    gradient.addColorStop(0.3, 'rgba(255,75,12,.48)');
+    gradient.addColorStop(0.65, 'rgba(190,18,0,.1)');
+    gradient.addColorStop(1, 'rgba(80,0,0,0)');
+  }
+  context.fillStyle = gradient;
+  context.fillRect(0, 0, 128, 128);
+
+  context.globalCompositeOperation = 'lighter';
+  context.translate(centre, centre);
+  for (let i = 0; i < 7; i++) {
+    context.rotate(Math.PI * 2 / 7);
+    const ray = context.createLinearGradient(4, 0, 51, 0);
+    ray.addColorStop(0, plasma ? 'rgba(130,235,255,.32)' : 'rgba(255,160,50,.3)');
+    ray.addColorStop(1, 'rgba(0,0,0,0)');
+    context.fillStyle = ray;
+    context.beginPath();
+    context.moveTo(5, -2);
+    context.lineTo(48, 0);
+    context.lineTo(5, 2);
+    context.closePath();
+    context.fill();
+  }
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.generateMipmaps = true;
+  return texture;
+}
+
 export class ProjectileSystem {
   constructor(scene, physics, events, materials) {
     this.scene = scene;
@@ -196,6 +244,7 @@ export class ProjectileSystem {
     this.byId = new Map();
     this.pools = new Map();
     this.templates = new Map();
+    this.energyTextures = new Map();
     this.lighting = null;
     this.player = null;
     this.enemies = null;
@@ -219,60 +268,92 @@ export class ProjectileSystem {
     return this.materials?.get?.(name) || this.materials?.[name] || this.materials?.get?.('metal');
   }
 
+  energyTexture(type) {
+    const key = type === 'plasma' ? 'plasma' : 'fire';
+    if (!this.energyTextures.has(key)) this.energyTextures.set(key, makeEnergyTexture(key));
+    return this.energyTextures.get(key);
+  }
+
+  addEnergyHalo(group, type, scale) {
+    const material = new THREE.SpriteMaterial({
+      map: this.energyTexture(type),
+      color: 0xffffff,
+      transparent: true,
+      opacity: type === 'plasma' ? 0.9 : 0.82,
+      depthWrite: false,
+      depthTest: true,
+      blending: THREE.AdditiveBlending,
+      toneMapped: false
+    });
+    const halo = new THREE.Sprite(material);
+    halo.name = 'energy_halo';
+    halo.scale.set(scale, scale, 1);
+    halo.renderOrder = 4;
+    group.add(halo);
+    group.userData.halo = halo;
+    group.userData.haloScale = scale;
+    return halo;
+  }
+
   buildTemplate(type) {
     if (this.templates.has(type)) return this.templates.get(type);
-    const definition = PROJECTILE_TYPES[type];
     const group = new THREE.Group();
     group.name = `projectile_${type}`;
-    const add = (geometry, material, position = null, rotation = null) => {
+    const add = (geometry, material, position = null, rotation = null, name = '') => {
       const mesh = new THREE.Mesh(geometry, material);
       if (position) mesh.position.fromArray(position);
       if (rotation) mesh.rotation.set(rotation[0] || 0, rotation[1] || 0, rotation[2] || 0);
       mesh.castShadow = false;
       mesh.receiveShadow = false;
+      mesh.name = name;
       group.add(mesh);
       return mesh;
     };
 
     if (type === 'rocket') {
-      add(new THREE.CylinderGeometry(0.085, 0.085, 0.62, 12), this.material('blackMetal'), [0, 0, 0], [Math.PI / 2, 0, 0]);
-      add(new THREE.ConeGeometry(0.09, 0.24, 12), this.material('hotMetal'), [0, 0, 0.42], [Math.PI / 2, 0, 0]);
-      add(new THREE.CylinderGeometry(0.1, 0.1, 0.08, 12), this.material('brass'), [0, 0, -0.28], [Math.PI / 2, 0, 0]);
+      add(new THREE.CylinderGeometry(0.075, 0.075, 0.58, 14), this.material('blackMetal'), [0, 0, 0], [Math.PI / 2, 0, 0]);
+      add(new THREE.ConeGeometry(0.08, 0.22, 14), this.material('hotMetal'), [0, 0, 0.39], [Math.PI / 2, 0, 0]);
+      add(new THREE.CylinderGeometry(0.088, 0.088, 0.07, 12), this.material('brass'), [0, 0, -0.27], [Math.PI / 2, 0, 0]);
       for (let i = 0; i < 4; i++) {
         const angle = i * Math.PI * 0.5;
-        const fin = add(new THREE.BoxGeometry(0.025, 0.22, 0.25), this.material('metal'), [Math.cos(angle) * 0.09, Math.sin(angle) * 0.09, -0.26]);
+        const fin = add(new THREE.BoxGeometry(0.02, 0.18, 0.22), this.material('metal'), [Math.cos(angle) * 0.08, Math.sin(angle) * 0.08, -0.24]);
         fin.rotation.z = angle;
       }
-      add(new THREE.SphereGeometry(0.085, 10, 7), this.material('emissiveOrange'), [0, 0, -0.36]);
-      const exhaust = add(new THREE.ConeGeometry(0.11, 0.42, 10, 1, true), this.material('emissiveOrange'), [0, 0, -0.56], [-Math.PI / 2, 0, 0]);
-      exhaust.material = this.material('emissiveOrange');
+      add(new THREE.SphereGeometry(0.06, 10, 7), this.material('emissiveOrange'), [0, 0, -0.33]);
+      this.addEnergyHalo(group, 'rocket', 0.55).position.z = -0.37;
     } else if (type === 'plasma') {
-      add(new THREE.SphereGeometry(0.115, 12, 8), this.material('emissiveWhite'));
-      add(new THREE.SphereGeometry(0.18, 12, 8), this.material('plasmaCell'));
-      add(new THREE.TorusGeometry(0.19, 0.025, 6, 18), this.material('emissiveCyan'), null, [Math.PI / 2, 0, 0]);
-      add(new THREE.TorusGeometry(0.15, 0.018, 6, 16), this.material('emissiveCyan'), null, [0, Math.PI / 2, 0]);
+      const core = add(new THREE.SphereGeometry(0.055, 12, 8), this.material('emissiveWhite'), null, null, 'projectile_core');
+      group.userData.core = core;
+      add(new THREE.TorusGeometry(0.075, 0.009, 5, 16), this.material('emissiveCyan'), null, [Math.PI / 2, 0, 0]);
+      this.addEnergyHalo(group, type, 0.48);
     } else {
       const warden = type === 'wardenFireball' || type === 'wardenWave';
       const skull = type === 'skullFire';
-      const radius = warden ? 0.43 : skull ? 0.2 : 0.27;
-      add(new THREE.IcosahedronGeometry(radius, 1), this.material(warden ? 'emissiveRed' : 'emissiveOrange'));
-      add(new THREE.SphereGeometry(radius * 0.53, 12, 8), this.material('emissiveWhite'));
-      const ringCount = warden ? 3 : 2;
-      for (let i = 0; i < ringCount; i++) {
-        add(
-          new THREE.TorusGeometry(radius * (1.18 + i * 0.13), radius * 0.09, 6, 18),
-          this.material(warden && i === 1 ? 'emissiveWhite' : 'emissiveOrange'),
-          null,
-          [i * 0.85, i * 1.15, i * 0.35]
+      const coreRadius = warden ? 0.13 : skull ? 0.065 : 0.08;
+      const core = add(
+        new THREE.IcosahedronGeometry(coreRadius, 1),
+        this.material(warden ? 'emissiveOrange' : 'emissiveWhite'),
+        null,
+        null,
+        'projectile_core'
+      );
+      group.userData.core = core;
+      this.addEnergyHalo(group, type, warden ? 1.05 : skull ? 0.48 : 0.68);
+
+      const fragments = new THREE.Group();
+      fragments.name = 'energy_fragments';
+      group.add(fragments);
+      for (let i = 0; i < (warden ? 5 : 3); i++) {
+        const angle = i * Math.PI * 2 / (warden ? 5 : 3);
+        const spark = new THREE.Mesh(
+          new THREE.SphereGeometry(coreRadius * 0.25, 6, 4),
+          this.material('emissiveOrange')
         );
+        spark.position.set(Math.cos(angle) * coreRadius * 2.1, Math.sin(angle) * coreRadius * 2.1, 0);
+        spark.castShadow = false;
+        fragments.add(spark);
       }
-      if (warden) {
-        for (let i = 0; i < 6; i++) {
-          const angle = i * Math.PI / 3;
-          const spike = add(new THREE.ConeGeometry(0.075, 0.38, 7), this.material('hotMetal'), [Math.cos(angle) * 0.48, Math.sin(angle) * 0.48, 0]);
-          spike.rotation.z = angle - Math.PI / 2;
-        }
-      }
+      group.userData.fragments = fragments;
     }
 
     this.templates.set(type, group);
@@ -282,6 +363,18 @@ export class ProjectileSystem {
   acquireObject(type) {
     const pool = this.pools.get(type);
     const object = pool?.pop() || this.buildTemplate(type).clone(true);
+
+    // Object3D.clone() serializes userData. References to the halo, core and
+    // fragment group therefore have to be rebound to the actual cloned scene
+    // nodes; treating the serialized records as meshes caused the per-frame
+    // rotation/scale TypeError that previously stopped the whole game loop.
+    const haloScale = object.userData.haloScale ?? this.buildTemplate(type).userData.haloScale ?? 0.6;
+    object.userData = {
+      haloScale,
+      halo: object.getObjectByName('energy_halo') || null,
+      core: object.getObjectByName('projectile_core') || null,
+      fragments: object.getObjectByName('energy_fragments') || null
+    };
     object.visible = true;
     object.scale.setScalar(1);
     object.quaternion.identity();
@@ -570,8 +663,7 @@ export class ProjectileSystem {
     const normal = hit?.normal || _normal.copy(projectile.velocity).normalize().multiplyScalar(-1);
     if (projectile.bounces > 0) {
       projectile.bounces--;
-      const velocity = projectile.velocity;
-      velocity.reflect(normal).multiplyScalar(0.68);
+      projectile.velocity.reflect(normal).multiplyScalar(0.68);
       projectile.body.position.addScaledVector(normal, projectile.body.radius * 0.25 + 0.01);
       return;
     }
@@ -590,7 +682,7 @@ export class ProjectileSystem {
       position: projectile.body.position.toArray(),
       velocity: _velocity.toArray(),
       count: projectile.type === 'rocket' ? 2 : 1,
-      power: projectile.type === 'wardenFireball' ? 1.3 : 0.5,
+      power: projectile.type === 'wardenFireball' ? 0.85 : 0.42,
       positionJitter: projectile.body.radius * 0.35
     });
     if (projectile.type === 'rocket') {
@@ -609,10 +701,21 @@ export class ProjectileSystem {
       _direction.copy(projectile.velocity).normalize();
       projectile.object.quaternion.setFromUnitVectors(FORWARD, _direction);
     }
-    if (projectile.type !== 'rocket') {
-      projectile.object.rotateZ(dt * (projectile.type === 'plasma' ? 14 : 5));
-      const pulse = 1 + Math.sin(this.time * 24 + projectile.age * 7) * 0.08;
-      projectile.object.scale.setScalar(pulse);
+
+    const data = projectile.object.userData;
+    if (data.fragments?.rotation) {
+      data.fragments.rotation.z += dt * 5.5;
+      data.fragments.rotation.y += dt * 2.2;
+    }
+    if (data.halo?.scale && data.halo.material) {
+      const base = data.haloScale || 0.6;
+      const pulse = 1 + Math.sin(this.time * 19 + projectile.age * 8) * 0.075;
+      data.halo.scale.set(base * pulse, base * pulse, 1);
+      data.halo.material.rotation += dt * (projectile.type === 'plasma' ? 2.5 : 1.1);
+    }
+    if (data.core?.scale) {
+      const pulse = 1 + Math.sin(this.time * 25 + projectile.age * 5) * 0.06;
+      data.core.scale.setScalar(pulse);
     }
   }
 
@@ -703,19 +806,22 @@ export class ProjectileSystem {
   dispose() {
     this.clear();
     const geometries = new Set();
-    for (const template of this.templates.values()) {
-      template.traverse(object => {
-        if (object.isMesh) geometries.add(object.geometry);
+    const materials = new Set();
+    const collect = object => {
+      object.traverse(child => {
+        if (child.isMesh || child.isSprite) {
+          if (child.geometry) geometries.add(child.geometry);
+          const list = Array.isArray(child.material) ? child.material : [child.material];
+          for (const material of list) if (material) materials.add(material);
+        }
       });
-    }
-    for (const pool of this.pools.values()) {
-      for (const object of pool) {
-        object.traverse(child => {
-          if (child.isMesh) geometries.add(child.geometry);
-        });
-      }
-    }
+    };
+    for (const template of this.templates.values()) collect(template);
+    for (const pool of this.pools.values()) for (const object of pool) collect(object);
     for (const geometry of geometries) geometry.dispose();
+    for (const material of materials) material.dispose();
+    for (const texture of this.energyTextures.values()) texture.dispose();
+    this.energyTextures.clear();
     this.templates.clear();
     this.pools.clear();
     this.group.removeFromParent();

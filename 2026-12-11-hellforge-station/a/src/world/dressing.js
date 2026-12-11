@@ -403,12 +403,20 @@ function addArchitectureDressing(group, data, materials, rng, emitters) {
   }
 
   if (data.floorMaterial === 'basalt') {
-    for (let i = 0; i < 9; i++) {
+    for (let i = 0; i < 14; i++) {
       const x = rng.range(minX + 2, maxX - 2);
       const z = rng.range(minZ + 2, maxZ - 2);
       const points = [];
-      for (let j = 0; j < 4; j++) points.push(new THREE.Vector3(x + j * 0.65 + rng.range(-0.2, 0.2), 0.045, z + rng.range(-0.55, 0.55)));
-      batch.add('emissiveOrange', new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 12, 0.018, 5, false));
+      for (let j = 0; j < 3; j++) {
+        points.push(new THREE.Vector3(
+          x + j * 0.42 + rng.range(-0.12, 0.12),
+          0.018,
+          z + rng.range(-0.32, 0.32)
+        ));
+      }
+      // Thin red fissures read as cracks in the basalt rather than floating
+      // neon tubes. They remain attached to the floor and retain hot emission.
+      batch.add('emissiveRed', new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 8, 0.006, 4, false));
     }
   }
 

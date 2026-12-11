@@ -3,7 +3,9 @@
 // The fire skull: a burning bone face that drifts over the lava channels in
 // chattering packs and detonates itself against the player.
 // Rig: squashed skull sphere with a hinged jaw, deep ember eyes, and a crown
-// of additive flame tongues that flicker individually.
+// of additive flame tongues that flicker individually. The flame material is
+// SHARED by every skull (built once, warmed during load) so a swarm spawning
+// mid-fight never constructs or compiles a new material.
 // AI states (behave):
 //  - hover:  sinuous orbit around the player (a drifting orbit angle with a
 //            vertical bob), wall-avoid via a forward raycast, ember trail;
@@ -24,6 +26,23 @@ import { rand, randRange, TAU, damp, clamp } from '../core/loop.js';
 import { Enemy } from './enemybase.js';
 
 const SK = TUNING.enemies.skull;
+
+// Shared flame-crown material: one instance for every skull that ever
+// spawns, so no material (and no shader program) is created during play.
+let SHARED_FLAME_MAT = null;
+function sharedFlameMat() {
+  if (!SHARED_FLAME_MAT) {
+    SHARED_FLAME_MAT = new THREE.MeshBasicMaterial({
+      color: COLORS.fireball,
+      transparent: true,
+      opacity: 0.75,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      fog: false,
+    });
+  }
+  return SHARED_FLAME_MAT;
+}
 
 export class FireSkull extends Enemy {
   constructor(ctx, pos) {
@@ -80,20 +99,13 @@ export class FireSkull extends Enemy {
       this._addEye(g, sx * 0.085, 0.24, 0.155, 0.032);
     }
 
-    // Flame crown: additive tongues at seeded offsets around the cranium.
+    // Flame crown: additive tongues at seeded offsets around the cranium,
+    // all drawn with the one shared flame material.
     this.flames = [];
-    const flameMat = new THREE.MeshBasicMaterial({
-      color: COLORS.fireball,
-      transparent: true,
-      opacity: 0.75,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      fog: false,
-    });
-    this.flameMat = flameMat;
+    this.flameMat = sharedFlameMat();
     for (let i = 0; i < 5; i++) {
       const a = (i / 5) * TAU + rand() * 0.6;
-      const flame = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.2, 5), flameMat);
+      const flame = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.2, 5), this.flameMat);
       flame.position.set(Math.cos(a) * 0.11, 0.34, Math.sin(a) * 0.11);
       flame.rotation.set(Math.sin(a) * 0.4, 0, -Math.cos(a) * 0.4);
       g.add(flame);
@@ -101,7 +113,7 @@ export class FireSkull extends Enemy {
     }
 
     g.traverse((o) => {
-      if (o.isMesh && o.material !== flameMat) {
+      if (o.isMesh && o.material !== this.flameMat) {
         o.castShadow = true;
         o.receiveShadow = true;
       }
@@ -260,6 +272,9 @@ export class FireSkull extends Enemy {
       f.mesh.scale.set(w * flare, (0.8 + w * 0.5) * flare, w * flare);
       f.mesh.position.y = f.baseY + Math.sin(t * 9 + f.phase) * 0.02;
     }
+    // The flame material is shared across the swarm: the fuse strobe and the
+    // settling back to rest are both safe to write from every skull (they
+    // converge on the same values), and nothing here allocates.
     if (this.state === 'fuse') {
       this.flameMat.opacity = 0.55 + 0.4 * Math.sin(t * 40);
     } else {

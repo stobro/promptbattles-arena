@@ -22,7 +22,8 @@ const DEFAULTS = Object.freeze({
   slamRange: 10.5,
   sweepDamage: 34,
   summonCooldown: 12,
-  deathDuration: 3.15
+  deathDuration: 3.15,
+  buriedFraction: 0.38
 });
 
 function stat(names, fallback) {
@@ -122,7 +123,8 @@ export class Warden {
 
   spawn(position, options = {}) {
     this.disposeRig();
-    this.spawnOptions = options;
+    const buriedFraction = clamp(options.buriedFraction ?? DEFAULTS.buriedFraction, 0, 0.9);
+    this.spawnOptions = { ...options, buriedFraction };
     this.rig = this.factory.createWarden();
     this.group = this.rig.group;
     this.object = this.group;
@@ -138,7 +140,7 @@ export class Warden {
 
     vector(position, this.position);
     this.baseY = options.baseY ?? this.position.y;
-    this.position.y = this.baseY - this.height * 0.82;
+    this.position.y = this.baseY - this.height * buriedFraction;
     this.basePosition = this.position.clone();
     this.basePosition.y = this.baseY;
     this.velocity.set(0, 0, 0);
@@ -599,9 +601,10 @@ export class Warden {
 
     if (this.state === 'rising') {
       const duration = this.spawnOptions.riseDuration ?? stat(['riseDuration'], DEFAULTS.riseDuration);
+      const buriedFraction = clamp(this.spawnOptions.buriedFraction ?? DEFAULTS.buriedFraction, 0, 0.9);
       const progress = clamp(this.stateTime / Math.max(0.01, duration), 0, 1);
       const eased = smoothstep(0, 1, progress);
-      this.position.y = this.baseY - this.height * 0.82 * (1 - eased);
+      this.position.y = this.baseY - this.height * buriedFraction * (1 - eased);
       if (progress >= 1) {
         this.position.y = this.baseY;
         this.invulnerable = false;

@@ -82,8 +82,9 @@ export class Renderer {
         this.envMap = envMap;
         this.scene.environment = envMap;
         // Restrained environment lighting: hellforge interiors are lit by
-        // their own fires; the HDR mostly feeds metal reflections.
-        this.scene.environmentIntensity = 0.5;
+        // their own fires; the gold-tinted HDR would otherwise wash every
+        // metal surface towards brass, so it feeds faint reflections only.
+        this.scene.environmentIntensity = 0.32;
         resolve(envMap);
       };
       try {

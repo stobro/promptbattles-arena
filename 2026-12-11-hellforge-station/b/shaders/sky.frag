@@ -6,6 +6,11 @@
 // twinkle against the smoke. Output is HDR (>1 in the hot zones) so the
 // bloom pass makes the sky bleed light over the arena silhouettes.
 //
+// The dome fills most of the breach frame during the boss fight, so its
+// overall level is deliberately held BELOW the arena's own firelight —
+// at full brightness it stacked with the room lights, fog and bloom and
+// washed every boss-fight frame to orange-white.
+//
 // Uniforms: uTime (seconds). Varyings: vDir (normalized local direction).
 // ============================================================================
 
@@ -142,8 +147,10 @@ void main() {
     color += vec3(0.9, 0.3, 0.06) * star * 0.55 * smoothstep(0.0, 0.3, up);
   }
 
-  // Slow whole-sky surge, like the dimension breathing.
-  color *= 0.92 + 0.08 * sin(t * 0.31);
+  // Slow whole-sky surge, like the dimension breathing. The overall level
+  // is held well down (0.52x) so the dome stays a backdrop under the
+  // arena's own firelight instead of washing the frame orange-white.
+  color *= 0.52 * (0.92 + 0.08 * sin(t * 0.31));
 
   gl_FragColor = vec4(color, 1.0);
 }

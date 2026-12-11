@@ -9,12 +9,19 @@
 //    behave(dt) (AI state machine setting velocity/actions) and optionally
 //    animate(dt) (limb cycles); the base drives timers, stagger, hit reacts,
 //    facing, corpse fall and cleanup
-//  - damage(): armour-front hook, blood mist (per-demon blood colour),
+//  - damage(): armour-front hook, blood mist (per-demon blood colour, count
+//    HARD-CAPPED so an overkill hit can never flood the particle pools),
 //    knockback scaled by mass, stagger window (glory-kill state), death with
 //    overkill gibs, blood decals, drop table and kill credit through the
 //    emitter + HUD
-//  - corpse choreography: the rig crumples over, rests, sinks, then flags
-//    `removed` so the spawner can splice it out
+//  - corpse choreography: a body killed mid-air (explosion knockback, a
+//    skull's dive, a gibbed leap) KEEPS FALLING under gravity until it lands
+//    — it never freezes hanging against the ceiling — then the rig crumples
+//    over, rests, sinks, and flags `removed` so the spawner can splice it out
+//  - near-plane guard: a demon whose body reaches into the lens (fire skulls
+//    dive the player anchor that sits directly under the camera during the
+//    tour) is culled while the camera is inside its personal space, so no
+//    rig ever fills the frame with clipped geometry
 // ============================================================================
 
 import * as THREE from 'three';
@@ -28,6 +35,12 @@ const BLOOD_KEY = {
   warden: 'bloodWarden',
   ember: 'ember',
 };
+
+// Hard cap on any single blood/debris burst. Without it, a scripted
+// overkill (the director's boss-killing blow once dealt 1e9 damage) asked
+// for 3 + dmg * 0.12 = ~120 MILLION particles in one loop and froze the
+// game solid.
+const MAX_BURST = 40;
 
 function lerpAngle(a, b, t) {
   let d = (b - a) % TAU;
@@ -189,21 +202,26 @@ export class Enemy {
     this.health -= dmg;
     this.hitReact = 0.14;
 
-    // Knockback scaled by damage and mass.
+    // Knockback scaled by damage and mass. Upward shove is capped so a
+    // blast can toss a demon, never pin it against the ceiling.
     if (dir && !this.flying) {
       const kb = Math.min(6, dmg * 0.08) / this.mass;
       this.velocity.x += dir[0] * kb;
       this.velocity.z += dir[2] * kb;
-      this.velocity.y += Math.max(0, dir[1]) * kb * 0.3;
+      this.velocity.y += Math.min(
+        Math.max(0, dir[1]) * kb * 0.3,
+        Math.max(0, 9 - this.velocity.y));
+      this.onGround = false;
     }
 
-    // Blood mist; heavier hits throw more.
+    // Blood mist; heavier hits throw more — but the count is capped, so a
+    // scripted overkill can never request millions of particles at once.
     const ctx = this.ctx;
     if (ctx.particles) {
       this.center(this._tmpV ??= new THREE.Vector3());
       ctx.particles.spawn('blood',
         [this._tmpV.x, this._tmpV.y, this._tmpV.z], {
-          count: Math.round(3 + dmg * 0.12),
+          count: Math.min(MAX_BURST, Math.round(3 + dmg * 0.12)),
           dir: dir ? [-dir[0], 0.4, -dir[2]] : null,
           spread: dir ? 1.2 : Math.PI,
           speed: [1.5, 5.5],
@@ -250,24 +268,37 @@ export class Enemy {
 
     ctx.physics.removeBody(this);
 
+    // Flyers become fallers: a dead skull drops out of the sky, and any
+    // body killed mid-launch keeps falling under gravity instead of
+    // freezing in mid-air against the ceiling.
+    if (this.flying) {
+      this.flying = false;
+      this.gravity = Math.max(this.gravity || 0, 20);
+      this.velocity.x *= 0.3;
+      this.velocity.z *= 0.3;
+    }
+
     // Gore: blood storm + physical chunks; a gibbed corpse disappears
-    // entirely, otherwise the rig crumples and fades.
+    // entirely, otherwise the rig crumples and fades. Every burst count is
+    // capped so the death of a goreScale-4 boss stays a shower, not a lockup.
     const c = this.center(new THREE.Vector3());
     const scale = this.def.goreScale ?? 1;
     if (ctx.particles) {
       ctx.particles.spawn('blood', [c.x, c.y, c.z], {
-        count: Math.round(14 * scale),
+        count: Math.min(MAX_BURST, Math.round(14 * scale)),
         speed: [2.5 * scale, 9 * scale],
         life: [0.4, 1.2],
         color: this._bloodRGB(),
       });
       if (gib) {
         ctx.particles.spawn('blood', [c.x, c.y, c.z], {
-          count: Math.round(20 * scale), speed: [4, 13], life: [0.5, 1.4],
+          count: Math.min(MAX_BURST, Math.round(20 * scale)),
+          speed: [4, 13], life: [0.5, 1.4],
           color: this._bloodRGB(),
         });
         ctx.particles.spawn('debris', [c.x, c.y, c.z], {
-          count: Math.round(6 * scale), dir: [0, 1, 0], spread: 1.5,
+          count: Math.min(MAX_BURST, Math.round(6 * scale)),
+          dir: [0, 1, 0], spread: 1.5,
           speed: [4, 10], floor: 0,
         });
       }
@@ -322,6 +353,15 @@ export class Enemy {
     // ------------------------------------------------------ corpse anim --
     if (this.dead) {
       this.corpseT += dt;
+      // Keep falling until landed: bodies killed mid-air must touch down
+      // (capped at 3 s so a corpse over a pit still releases on schedule).
+      if (!this.onGround && this.corpseT < 3) {
+        this.velocity.y -= (this.gravity || TUNING.player.gravity) * dt;
+        this.velocity.x = damp(this.velocity.x, 0, 2, dt);
+        this.velocity.z = damp(this.velocity.z, 0, 2, dt);
+        ctx.physics.moveCapsule(this, dt);
+        this.group.position.copy(this.position);
+      }
       if (this.corpseT < 0.45) {
         // Crumple: pitch over and settle.
         const k = this.corpseT / 0.45;
@@ -360,8 +400,8 @@ export class Enemy {
       // Staggered demons stumble: bleed off speed, wobble in place.
       this.velocity.x = damp(this.velocity.x, 0, 5, dt);
       this.velocity.z = damp(this.velocity.z, 0, 5, dt);
-      this.group.rotation.z = Math.sin(ctx.loop?.elapsed ?? performance.now() * 0.001
-        * 9) * 0.12;
+      this.group.rotation.z = Math.sin(
+        (ctx.loop?.elapsed ?? performance.now() * 0.001) * 9) * 0.12;
     }
 
     // ------------------------------------------------------- integrate --
@@ -395,6 +435,21 @@ export class Enemy {
     }
     if (!this.staggered && this.group.rotation.z !== 0) {
       this.group.rotation.z = damp(this.group.rotation.z, 0, 8, dt);
+    }
+
+    // Near-plane guard: while the camera sits inside a demon's personal
+    // space (fire skulls dive the player anchor that lives directly under
+    // the tour camera), the rig would fill the frame with clipped, pale
+    // geometry. Cull it for those few frames; it pops back the moment the
+    // camera clears the body.
+    if (this.ctx.camera && !this._gibbed) {
+      const cam = this.ctx.camera.position;
+      const nx = this.position.x - cam.x;
+      const ny = this.position.y + this.height * 0.5 - cam.y;
+      const nz = this.position.z - cam.z;
+      const nearR = this.radius + 0.8;
+      this.group.visible =
+        (nx * nx + ny * ny + nz * nz) > nearR * nearR;
     }
 
     // Eye glow breathes; stagger flares it hard so glory targets telegraph.

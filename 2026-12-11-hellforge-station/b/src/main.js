@@ -5,8 +5,16 @@
 //   renderer -> material lib -> post fx -> physics -> particles/decals/
 //   explosions -> HUD -> player -> weapon view -> pickups -> weapons ->
 //   level (build + bind) -> spawner -> input -> audio -> director -> loop
-// Then starts the director-mode tour immediately (the base is alive within
-// the first frame) and runs the fixed-timestep simulation:
+// Before the tour starts, warmup() builds EVERY material, spawns one of each
+// enemy (including the warden), fires one of each projectile, detonates an
+// explosion, sprays every particle storage, places every decal type and every
+// pickup type, then renders one real frame per arena with a different weapon
+// drawn (muzzle flash included) — so every shader program, GPU buffer and
+// texture is compiled and uploaded during load. Pooled lights (explosions,
+// portals, muzzle) are created up front and stay permanently visible at
+// intensity 0, so the light count NEVER changes at runtime and no shader
+// ever recompiles during play. Then the director-mode tour starts
+// immediately and the fixed-timestep simulation runs:
 //   input -> materials clock -> director (tour) or player (free play) ->
 //   weapons -> spawner -> level -> pickups -> particles/decals/explosions
 // with slow-motion pitch on the audio bus. The render step animates the
@@ -91,6 +99,134 @@ ctx.loop = new Loop();
 ctx.hud.setHealth(ctx.player.health);
 ctx.hud.setArmor(ctx.player.armor);
 ctx.hud.setWeapon('shotgun', 'SHELLS');
+
+// --------------------------------------------------------------- warmup --
+/**
+ * Build and warm EVERYTHING once, during load, so nothing is created,
+ * compiled or uploaded for the first time while the tour is running:
+ *  - every material in the library (no first-use texture bakes mid-fight)
+ *  - one imp, brute and fire skull plus the warden (all demon programs)
+ *  - one plasma bolt, rocket and fireball from each projectile pool
+ *  - a full explosion (fireball shader, shock ring, pooled flash light,
+ *    every particle storage: point sprites, casings, debris, every decal)
+ *  - one pickup of every type
+ *  - one real post-chain frame per arena with a different weapon drawn and
+ *    its muzzle flash lit, so every shader variant compiles with the FINAL
+ *    light set (pooled lights are always visible at intensity 0, so the
+ *    light count never changes again and nothing ever recompiles).
+ * The stage is then stripped and the tour starts on a clean world.
+ */
+function warmup() {
+  try {
+    const R = renderer.renderer;
+
+    // Every material, so no first-use build happens during play.
+    const MAT_NAMES = [
+      'metal', 'grating', 'panelWall', 'concrete', 'basalt', 'fusedWall',
+      'flesh', 'bone', 'lava', 'water', 'panelGlow', 'panelGlowDim',
+      'warning', 'lavaCrustGlow', 'portalPad', 'fireball', 'exitLight',
+      'gunmetal', 'gunSteel', 'gunSight', 'gunpolymer', 'gunwood',
+      'gunaccent', 'gunLed', 'plasmaCoil', 'plasmaCell', 'chainsawTooth',
+      'rust', 'pipe', 'crate', 'demonHide', 'demonArmor', 'demonBone',
+      'skullBone', 'wardenHide', 'eyeGlow', 'eyeGlowRed', 'wardenCore',
+    ];
+    for (const n of MAT_NAMES) ctx.mats.get(n);
+
+    // One demon of each type plus the warden, staged inside the breach so
+    // the breach camera pass renders (and thus compiles) all of them.
+    ctx.spawner.spawnEnemy('imp', [2.5, 0.4, 58], { silent: true });
+    ctx.spawner.spawnEnemy('brute', [-3.5, 0.4, 60], { silent: true });
+    ctx.spawner.spawnEnemy('skull', [0.5, 2.4, 58], { silent: true });
+    ctx.spawner.spawnBoss();
+
+    // One projectile from every pool (plasma bolt, rocket, demon fireball).
+    const flySpec = (kind) => ({
+      speed: 2, life: 8, damage: 0, splash: 0, knockback: 0,
+      lightIntensity: 2, trailRate: 2, kind,
+      orient: kind === 'rocket',
+    });
+    ctx.weapons.plasmaPool.fire(
+      new THREE.Vector3(1.5, 2, 60), new THREE.Vector3(0, 0, -1),
+      flySpec('plasma'));
+    ctx.weapons.rocketPool.fire(
+      new THREE.Vector3(-1.5, 2, 60), new THREE.Vector3(0, 0, -1),
+      flySpec('rocket'));
+    ctx.weapons.fireballPool.fire(
+      new THREE.Vector3(0, 3.2, 60), new THREE.Vector3(0, 0, -1),
+      flySpec('fireball'));
+
+    // A full explosion: fireball shader mesh, shock ring, pooled flash
+    // light, sparks/embers/smoke/debris and a scorch decal. Plus the other
+    // particle storages and decal types the boom does not cover.
+    ctx.explosions.boom([0, 1, 55], 3, 0, {
+      noShake: true, lowFlash: true, floorY: 0,
+    });
+    ctx.particles.spawn('spark', [0, 2, 58], { count: 4 });
+    ctx.particles.spawn('blood', [0, 2, 58], { count: 4 });
+    ctx.particles.spawn('plasmaTrail', [0, 2, 58], { count: 4 });
+    ctx.particles.spawn('casing', [0, 1.5, 58], {});
+    ctx.decals.add('bullethole', [2, 1, 62], [0, 1, 0], 0.25);
+    ctx.decals.add('bloodsplat', [-2, 0.05, 62], [0, 1, 0], 1);
+
+    // One pickup of every type (model + emissive material programs).
+    const PTYPES = [
+      'healthSmall', 'healthLarge', 'armorShard', 'armorLarge',
+      'ammoShells', 'ammoCells', 'ammoRockets',
+    ];
+    PTYPES.forEach((t, i) => ctx.pickups.spawn(t, [-6 + i * 2, 1.2, 56]));
+
+    // Pre-compile the whole graph, then one REAL frame per arena (each
+    // arena's materials only compile when its geometry is actually drawn),
+    // drawing a different weapon each pass with its muzzle flash lit so the
+    // flash material and view-light program warm too.
+    R.compile(ctx.scene, ctx.camera);
+    const VIEWS = [
+      ['shotgun', [0, 2.4, -60], [0, 1.8, -46]],
+      ['plasma', [0, 3, -41], [0, 5, -24]],
+      ['rocket', [0, 3, 2], [0, 2, 20]],
+      ['chainsaw', [0, 3, 44], [0, 4, 66]],
+    ];
+    for (const [wid, pos, look] of VIEWS) {
+      ctx.weapons.select(wid, true);
+      ctx.camera.position.set(pos[0], pos[1], pos[2]);
+      ctx.camera.lookAt(look[0], look[1], look[2]);
+      ctx.weaponView.fireKick();
+      postfx.render(1 / 60);
+      postfx.render(1 / 60);
+    }
+
+    // Quiet the view-model flash state the warm shots left behind.
+    ctx.weaponView._muzzleT = 0;
+    ctx.weaponView.muzzleLight.intensity = 0;
+    ctx.weaponView.flashMat.opacity = 0;
+    ctx.weaponView.flash.visible = false;
+    ctx.weaponView.flash2.visible = false;
+    ctx.weaponView.pumpT = -1;
+
+    // Strip the stage: the tour starts on a clean world.
+    ctx.spawner.clearAll();
+    ctx.pickups.clear();
+    ctx.particles.clear();
+    ctx.decals.clear();
+    ctx.explosions.clear();
+    ctx.weapons.reset();
+    ctx.weapons.select('shotgun', true);
+    ctx.hud.bossBar(false, 0);
+  } catch (err) {
+    // A warmup failure must never take the game down; it only means some
+    // program may compile lazily later.
+    console.warn('[warmup] failed (game continues):', err);
+    try {
+      ctx.spawner.clearAll();
+      ctx.pickups.clear();
+      ctx.particles.clear();
+      ctx.decals.clear();
+      ctx.explosions.clear();
+      ctx.weapons.reset();
+    } catch (e2) { /* already clean */ }
+  }
+}
+warmup();
 
 // Initial camera pose: the tour's first keyframe, so even the very first
 // rendered frame (before the first sim tick) already frames the corridor.

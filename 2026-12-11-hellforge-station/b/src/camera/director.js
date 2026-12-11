@@ -680,8 +680,18 @@ const HANDLERS = {
   bossFall(d, beat) {
     // The killing blow: staged fall, mega explosion, slow-mo and the
     // bossDead event (which unlocks the EXIT door) all live in Warden.die().
+    // The damage is a SANE overkill — enough to carry the boss through the
+    // normal damage/death pipeline (gore, decals, kill credit) regardless
+    // of remaining health, never an absurd 1e9 figure: extreme damage once
+    // scaled the blood-particle count into the hundreds of millions and
+    // froze the game the moment the warden died.
     const boss = d.ctx.spawner?.boss;
-    if (boss && !boss.dead) boss.damage(1e9, [0, 0, 1], 'glory');
+    if (boss && !boss.dead) {
+      // While rising, Warden.damage() scales incoming damage to 15%;
+      // pre-divide so the blow still lands lethally in that window.
+      const scale = boss.state === 'rising' ? 0.15 : 1;
+      boss.damage((boss.health + 120) / scale, [0, 0.3, 1], 'glory');
+    }
     d.ctx.explosions?.shake.add(0.5);
   },
 

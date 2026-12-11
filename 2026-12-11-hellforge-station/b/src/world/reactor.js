@@ -187,7 +187,12 @@ export function buildReactor(ctx) {
     const chord = 2 * midR * Math.sin(dAng / 2) + 0.12;
     const cx = col.center[0] + Math.cos(a) * midR;
     const cz = col.center[2] + Math.sin(a) * midR;
-    const yaw = Math.atan2(Math.cos(a), -Math.sin(a));
+    // Each segment's long axis must lie along the ring TANGENT
+    // (-sin a, cos a). A box's local +z maps to (sin yaw, cos yaw) after a
+    // rotation.y of yaw, so yaw = -a. (The previous yaw pointed every deck
+    // and rail RADIALLY, turning the walkway into a fan of floating planks
+    // and sticks around the column.)
+    const yaw = Math.atan2(-Math.sin(a), Math.cos(a));
 
     // Deck segment.
     const deck = new THREE.Mesh(new THREE.BoxGeometry(deckW, 0.14, chord), grate);
@@ -224,12 +229,12 @@ export function buildReactor(ctx) {
       }
     }
 
-    // AABB collider per segment (segments are short, so boxes stay tight).
+    // AABB collider per segment: extent along x/z combines the tangential
+    // chord with the radial deck width, so the box hugs the rotated deck.
     const half = chord / 2 + 0.1;
-    const rMin = midR - deckW / 2, rMax = midR + deckW / 2;
-    const boxR = Math.max(Math.abs(latX), Math.abs(latZ)) * 0 + 0; // clarity
-    const ex = Math.abs(Math.cos(yaw)) > 0.5 ? half : deckW / 2 + 0.05;
-    const ez = Math.abs(Math.cos(yaw)) > 0.5 ? deckW / 2 + 0.05 : half;
+    const halfW = deckW / 2 + 0.05;
+    const ex = Math.abs(Math.sin(a)) * half + Math.abs(Math.cos(a)) * halfW;
+    const ez = Math.abs(Math.cos(a)) * half + Math.abs(Math.sin(a)) * halfW;
     physics.addBox(
       [cx - ex, cw.height - 0.5, cz - ez],
       [cx + ex, cw.height, cz + ez], 'floor', { climbable: false });

@@ -443,7 +443,8 @@ export class Imp extends Enemy {
         // Keep the climbing swing range from leaking into the walk cycle.
         this.limbs.armL.rotation.x = damp(
           this.limbs.armL.rotation.x, -0.5, 6, dt);
-        if (this.state === 'ground' && this.meleeCd < d.meleeCooldown - 0.3) {
+        if (this.state === 'ground' &&
+            this.meleeCd < IMP.meleeCooldown - 0.3) {
           this.limbs.armR.rotation.x = damp(
             this.limbs.armR.rotation.x, -0.5, 6, dt);
         }

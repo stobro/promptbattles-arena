@@ -286,11 +286,14 @@ canvas#game {
 
 .caption:not(.show) { transition: opacity 0.4s ease-out; }
 
-/* ------------------------------------------------------------- boss bar */
+/* ------------------------------------------------------------- boss bar
+   Seated BELOW the caption band (the caption strip starts at 9% of the
+   viewport height) so the warden's name and its health bar never collide
+   with a section caption during the boss intro. */
 .boss-wrap {
   position: absolute;
   left: 50%;
-  top: 24px;
+  top: 96px;
   width: min(560px, 60vw);
   transform: translateX(-50%);
   text-align: center;
@@ -353,4 +356,5 @@ canvas#game {
   .hud-ammo { right: 14px; bottom: 14px; }
   .hud-kills { right: 14px; top: 12px; }
   .ammo-mag { font-size: 42px; }
+  .boss-wrap { top: 72px; }
 }

@@ -148,11 +148,11 @@ export const TUNING = {
     // explosions, close detonations and the boss death must read as brief
     // coloured flares — never a full-frame white-out. The final composite
     // additionally compresses runaway HDR peaks (post.frag knee).
-    muzzleLightIntensity: 14,
+    muzzleLightIntensity: 9,
     muzzleLightTime: 0.055,
     plasmaLightIntensity: 12,
     rocketLightIntensity: 18,
-    explosionLightIntensity: 65,   // capped so blasts can't bleach the room
+    explosionLightIntensity: 42,   // capped so blasts can't bleach the room
     explosionLightDecay: 5.2,      // fast exponential falloff of the flash
     explosionRadiusDefault: 3.6,
     shakeDecay: 5.5,          // 1/s exponential decay of screen shake
@@ -167,7 +167,11 @@ export const TUNING = {
     casingBounce: 0.42,        // restitution for shell casings
     decalFadeTime: 26,
     maxDecals: 96,
-    maxExplosionLights: 6,
+    // Pooled flash lights are created once at startup and stay permanently
+    // in the scene (intensity 0 when idle) so the light count — and every
+    // compiled shader — never changes during play. Four slots cover any
+    // visible barrage without inflating the per-fragment light loop.
+    maxExplosionLights: 4,
   },
 
   // ---------------------------------------------------------------- doors --

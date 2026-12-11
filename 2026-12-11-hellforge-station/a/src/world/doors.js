@@ -19,6 +19,18 @@ function mesh(geometry, material, position = null) {
   return object;
 }
 
+function makeExitBeamMaterial(opacity) {
+  return new THREE.MeshBasicMaterial({
+    color: new THREE.Color(3.4, 2.85, 1.75),
+    transparent: true,
+    opacity,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+    toneMapped: true
+  });
+}
+
 export class DoorSystem {
   constructor(scene, world, materials, events) {
     this.scene = scene;
@@ -60,22 +72,10 @@ export class DoorSystem {
     const frameEntries = [];
     const frameWidth = Math.max(0.35, width * 0.065);
 
-    frameEntries.push({
-      geometry: beveledBox(frameWidth, height + frameWidth, depth * 1.7, 0.08),
-      position: [-width * 0.5 - frameWidth * 0.5, height * 0.5, 0]
-    });
-    frameEntries.push({
-      geometry: beveledBox(frameWidth, height + frameWidth, depth * 1.7, 0.08),
-      position: [width * 0.5 + frameWidth * 0.5, height * 0.5, 0]
-    });
-    frameEntries.push({
-      geometry: beveledBox(width + frameWidth * 2, frameWidth, depth * 1.7, 0.08),
-      position: [0, height + frameWidth * 0.5, 0]
-    });
-    frameEntries.push({
-      geometry: beveledBox(width + frameWidth * 2, 0.18, depth * 2.15, 0.035),
-      position: [0, 0.09, 0]
-    });
+    frameEntries.push({ geometry: beveledBox(frameWidth, height + frameWidth, depth * 1.7, 0.08), position: [-width * 0.5 - frameWidth * 0.5, height * 0.5, 0] });
+    frameEntries.push({ geometry: beveledBox(frameWidth, height + frameWidth, depth * 1.7, 0.08), position: [width * 0.5 + frameWidth * 0.5, height * 0.5, 0] });
+    frameEntries.push({ geometry: beveledBox(width + frameWidth * 2, frameWidth, depth * 1.7, 0.08), position: [0, height + frameWidth * 0.5, 0] });
+    frameEntries.push({ geometry: beveledBox(width + frameWidth * 2, 0.18, depth * 2.15, 0.035), position: [0, 0.09, 0] });
 
     for (const side of [-1, 1]) {
       for (let y = 0.65; y < height; y += 0.8) {
@@ -106,7 +106,10 @@ export class DoorSystem {
       collider: null,
       portal: null,
       field: null,
-      statusLights: []
+      statusLights: [],
+      exitEffects: null,
+      exitLight: null,
+      exitBeamMaterials: []
     };
 
     if (spec.slide === 'vertical') {
@@ -121,16 +124,8 @@ export class DoorSystem {
       for (const xSide of [-1, 1]) {
         for (const ySide of [0, 1]) {
           const panel = this.createPanel(panelWidth, panelHeight, depth * 0.72, spec, 'iris');
-          const closed = new THREE.Vector3(
-            xSide * width * 0.245,
-            ySide ? height * 0.745 : height * 0.245,
-            ySide ? -depth * 0.08 : depth * 0.08
-          );
-          const opened = new THREE.Vector3(
-            xSide * width * 0.79,
-            ySide ? height * 1.23 : -height * 0.24,
-            closed.z
-          );
+          const closed = new THREE.Vector3(xSide * width * 0.245, ySide ? height * 0.745 : height * 0.245, ySide ? -depth * 0.08 : depth * 0.08);
+          const opened = new THREE.Vector3(xSide * width * 0.79, ySide ? height * 1.23 : -height * 0.24, closed.z);
           panel.position.copy(closed);
           panel.userData.closed = closed;
           panel.userData.opened = opened;
@@ -159,11 +154,8 @@ export class DoorSystem {
       metalness: 0.5
     });
     for (const side of [-1, 1]) {
-      const status = mesh(
-        beveledBox(0.1, Math.min(1.7, height * 0.35), 0.08, 0.018),
-        statusMaterial,
-        [side * (width * 0.5 + frameWidth * 0.51), height * 0.63, depth * 0.91]
-      );
+      const status = mesh(beveledBox(0.1, Math.min(1.7, height * 0.35), 0.08, 0.018), statusMaterial,
+        [side * (width * 0.5 + frameWidth * 0.51), height * 0.63, depth * 0.91]);
       status.castShadow = false;
       group.add(status);
       door.statusLights.push(status);
@@ -171,10 +163,7 @@ export class DoorSystem {
     door.statusMaterial = statusMaterial;
 
     if (!spec.exit) {
-      const field = new THREE.Mesh(
-        new THREE.PlaneGeometry(width * 0.96, height * 0.96),
-        this.materials.get('forceField')
-      );
+      const field = new THREE.Mesh(new THREE.PlaneGeometry(width * 0.96, height * 0.96), this.materials.get('forceField'));
       field.position.set(0, height * 0.5, depth * 0.56);
       field.visible = false;
       field.castShadow = false;
@@ -182,10 +171,7 @@ export class DoorSystem {
       group.add(field);
       door.field = field;
     } else {
-      const portal = new THREE.Mesh(
-        new THREE.PlaneGeometry(width * 1.18, height * 1.18),
-        this.materials.get('portal')
-      );
+      const portal = new THREE.Mesh(new THREE.PlaneGeometry(width * 1.18, height * 1.18), this.materials.get('portal'));
       portal.name = 'next_level_portal';
       portal.position.set(0, height * 0.5, -depth * 0.75);
       portal.visible = false;
@@ -194,6 +180,43 @@ export class DoorSystem {
       portal.renderOrder = 4;
       group.add(portal);
       door.portal = portal;
+
+      // A physical light source in front of the doorway plus layered luminous
+      // aperture planes makes the finale legible even before the exit fade.
+      const effects = new THREE.Group();
+      effects.name = 'next_level_blinding_aperture';
+      group.add(effects);
+      const coreMaterial = makeExitBeamMaterial(0.82);
+      const haloMaterial = makeExitBeamMaterial(0.18);
+      door.exitBeamMaterials.push(coreMaterial, haloMaterial);
+
+      const core = new THREE.Mesh(new THREE.PlaneGeometry(width * 0.92, height * 0.94), coreMaterial);
+      core.position.set(0, height * 0.5, 0.85);
+      core.renderOrder = 5;
+      core.castShadow = false;
+      effects.add(core);
+
+      const halo = new THREE.Mesh(new THREE.PlaneGeometry(width * 1.65, height * 1.5), haloMaterial);
+      halo.position.set(0, height * 0.52, 1.35);
+      halo.renderOrder = 4;
+      halo.castShadow = false;
+      effects.add(halo);
+
+      for (const side of [-1, 1]) {
+        const strip = new THREE.Mesh(new THREE.BoxGeometry(0.14, height * 0.94, 0.14), coreMaterial);
+        strip.position.set(side * width * 0.49, height * 0.5, 1.05);
+        strip.castShadow = false;
+        effects.add(strip);
+      }
+
+      const exitLight = new THREE.PointLight(0xffe8bc, 0, 48, 1.45);
+      exitLight.name = 'exit_aperture_room_light';
+      exitLight.position.set(0, height * 0.55, 5);
+      exitLight.castShadow = false;
+      group.add(exitLight);
+      door.exitLight = exitLight;
+      door.exitEffects = effects;
+      effects.visible = false;
     }
 
     const halfDepth = depth * 0.62;
@@ -236,27 +259,17 @@ export class DoorSystem {
     const entries = [];
     const baseDepth = depth * 0.62;
 
-    entries.push({
-      geometry: beveledBox(width, height, baseDepth, Math.min(0.09, width * 0.05)),
-      position: [0, 0, 0]
-    });
-
+    entries.push({ geometry: beveledBox(width, height, baseDepth, Math.min(0.09, width * 0.05)), position: [0, 0, 0] });
     const verticalRibs = Math.max(2, Math.floor(width / 0.85));
     for (let i = 0; i <= verticalRibs; i++) {
       const x = -width * 0.46 + (i / verticalRibs) * width * 0.92;
-      entries.push({
-        geometry: beveledBox(0.07, height * 0.91, depth * 0.22, 0.018),
-        position: [x, 0, depth * 0.38]
-      });
+      entries.push({ geometry: beveledBox(0.07, height * 0.91, depth * 0.22, 0.018), position: [x, 0, depth * 0.38] });
     }
 
     const horizontalRibs = Math.max(3, Math.floor(height / 1.1));
     for (let i = 1; i < horizontalRibs; i++) {
       const y = -height * 0.5 + (i / horizontalRibs) * height;
-      entries.push({
-        geometry: beveledBox(width * 0.9, 0.075, depth * 0.24, 0.018),
-        position: [0, y, depth * 0.39]
-      });
+      entries.push({ geometry: beveledBox(width * 0.9, 0.075, depth * 0.24, 0.018), position: [0, y, depth * 0.39] });
     }
 
     entries.push({
@@ -265,27 +278,18 @@ export class DoorSystem {
       rotation: [0, 0, style === 'iris' ? 0.18 : -0.08]
     });
 
-    // Painted, scratched metal retains readable mid-tones on either side of a
-    // door. The previous near-black unlit leaves looked like missing render
-    // targets whenever a camera approached them.
     const panelMaterial = this.materials.get(spec.exit ? 'hotMetal' : 'paintedMetal');
     const panel = mesh(mergeStatic(entries), panelMaterial);
     group.add(panel);
     for (const entry of entries) entry.geometry.dispose();
 
-    const stripe = mesh(
-      beveledBox(width * 0.72, Math.min(0.12, height * 0.035), 0.045, 0.012),
-      this.materials.get(spec.exit ? 'emissiveWhite' : 'emissiveOrange'),
-      [0, -height * 0.27, depth * 0.52]
-    );
+    const stripe = mesh(beveledBox(width * 0.72, Math.min(0.12, height * 0.035), 0.045, 0.012),
+      this.materials.get(spec.exit ? 'emissiveWhite' : 'emissiveOrange'), [0, -height * 0.27, depth * 0.52]);
     stripe.castShadow = false;
     group.add(stripe);
 
-    const inset = mesh(
-      beveledBox(width * 0.38, height * 0.21, 0.055, 0.025),
-      this.materials.get(spec.frameMaterial || 'metal'),
-      [0, height * 0.22, depth * 0.51]
-    );
+    const inset = mesh(beveledBox(width * 0.38, height * 0.21, 0.055, 0.025),
+      this.materials.get(spec.frameMaterial || 'metal'), [0, height * 0.22, depth * 0.51]);
     group.add(inset);
     return group;
   }
@@ -299,15 +303,8 @@ export class DoorSystem {
     door.openEmitted = false;
     if (door.collider) door.collider.enabled = true;
     if (!wasLocked) {
-      this.events?.emit(EVENTS.DOOR_LOCK, {
-        id,
-        door,
-        position: door.group.position.toArray()
-      });
-      this.events?.emit(EVENTS.SOUND, {
-        name: 'doorLock',
-        position: door.group.position.toArray()
-      });
+      this.events?.emit(EVENTS.DOOR_LOCK, { id, door, position: door.group.position.toArray() });
+      this.events?.emit(EVENTS.SOUND, { name: 'doorLock', position: door.group.position.toArray() });
     }
     return true;
   }
@@ -318,15 +315,8 @@ export class DoorSystem {
     const wasLocked = door.locked;
     door.locked = false;
     if (wasLocked) {
-      this.events?.emit(EVENTS.DOOR_UNLOCK, {
-        id,
-        door,
-        position: door.group.position.toArray()
-      });
-      this.events?.emit(EVENTS.SOUND, {
-        name: 'doorUnlock',
-        position: door.group.position.toArray()
-      });
+      this.events?.emit(EVENTS.DOOR_UNLOCK, { id, door, position: door.group.position.toArray() });
+      this.events?.emit(EVENTS.SOUND, { name: 'doorUnlock', position: door.group.position.toArray() });
     }
     return true;
   }
@@ -342,29 +332,16 @@ export class DoorSystem {
 
     if (wasClosed) {
       door.openEmitted = true;
-      this.events?.emit(EVENTS.DOOR_OPEN, {
-        id,
-        door,
-        exit: Boolean(door.spec.exit),
-        intensity,
-        position: door.group.position.toArray()
-      });
-      this.events?.emit(EVENTS.SOUND, {
-        name: door.spec.exit ? 'exitOpen' : 'doorOpen',
-        position: door.group.position.toArray(),
-        intensity
-      });
-      this.events?.emit(EVENTS.SHAKE, {
-        amount: door.spec.exit ? 0.35 : 0.12,
-        duration: 0.5
-      });
+      this.events?.emit(EVENTS.DOOR_OPEN, { id, door, exit: Boolean(door.spec.exit), intensity, position: door.group.position.toArray() });
+      this.events?.emit(EVENTS.SOUND, { name: door.spec.exit ? 'exitOpen' : 'doorOpen', position: door.group.position.toArray(), intensity });
+      this.events?.emit(EVENTS.SHAKE, { amount: door.spec.exit ? 0.35 : 0.12, duration: 0.5 });
     }
 
     if (door.spec.exit) {
       this.world?.lighting?.setExitLight?.(true, intensity, [
         door.spec.position[0],
         door.spec.position[1] + door.spec.height * 0.5,
-        door.spec.position[2] - 1.5
+        door.spec.position[2] + 4.5
       ]);
     }
     return true;
@@ -405,11 +382,16 @@ export class DoorSystem {
       const scale = 0.65 + eased * 0.45;
       door.portal.scale.set(scale, scale, 1);
     }
+    if (door.exitEffects) {
+      door.exitEffects.visible = door.progress > 0.025;
+      const pulse = 0.94 + Math.sin(this.time * 11) * 0.06;
+      if (door.exitBeamMaterials[0]) door.exitBeamMaterials[0].opacity = eased * 0.82 * pulse;
+      if (door.exitBeamMaterials[1]) door.exitBeamMaterials[1].opacity = eased * 0.18 * pulse;
+      if (door.exitLight) door.exitLight.intensity = eased * 620 * pulse;
+    }
 
     const unlocked = !door.locked;
-    door.statusMaterial.emissive.setHex(
-      unlocked ? (door.spec.exit ? 0xfff1c4 : 0x42ffaa) : 0xff2412
-    );
+    door.statusMaterial.emissive.setHex(unlocked ? (door.spec.exit ? 0xfff1c4 : 0x42ffaa) : 0xff2412);
     door.statusMaterial.emissiveIntensity = unlocked ? 5.5 : 3.4 + Math.sin(this.time * 8) * 1.2;
 
     if (immediate) door.group.updateMatrixWorld(true);
@@ -429,19 +411,11 @@ export class DoorSystem {
 
       if (door.moving && Math.abs(door.progress - door.lastSoundProgress) > 0.22) {
         door.lastSoundProgress = door.progress;
-        this.events?.emit(EVENTS.SOUND, {
-          name: 'doorHydraulic',
-          position: door.group.position.toArray(),
-          progress: door.progress
-        });
+        this.events?.emit(EVENTS.SOUND, { name: 'doorHydraulic', position: door.group.position.toArray(), progress: door.progress });
         door.group.getWorldPosition(_position);
         this.events?.emit(EVENTS.PARTICLE, {
           type: 'sparks',
-          position: [
-            _position.x + door.spec.width * 0.48,
-            _position.y + 0.4 + door.progress * door.spec.height,
-            _position.z
-          ],
+          position: [_position.x + door.spec.width * 0.48, _position.y + 0.4 + door.progress * door.spec.height, _position.z],
           count: 5,
           power: 0.35
         });
@@ -495,6 +469,7 @@ export class DoorSystem {
         if (object.material === door.statusMaterial) object.material.dispose();
       }
     });
+    for (const material of door.exitBeamMaterials || []) material.dispose();
     door.group.removeFromParent();
     this.world?.doors?.delete(door.spec.id);
   }

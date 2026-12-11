@@ -3,8 +3,11 @@
 // Explosion orchestration. One boom() call drives every layer of the effect
 // through the shared ctx:
 //  - expanding fireball mesh with a noise-driven burn shader that fades out
-//  - pooled PointLight flash (capped at TUNING.fx.maxExplosionLights; only the
-//    first two slots cast shadows so big fights never tank the shadow budget)
+//  - pooled PointLight flash (created ONCE at startup, always present in the
+//    scene and faded through intensity only — toggling light visibility
+//    changes the scene's light count and forces every shader to recompile,
+//    which stalled the tour; only the first slot casts shadows so a barrage
+//    never stacks shadow maps past the budget)
 //  - shockwave ring sweeping outward along the ground
 //  - particle bursts: sparks, embers, smoke and tumbling debris
 //  - a scorch decal projected on the floor beneath the blast
@@ -190,18 +193,20 @@ export class Explosions {
     }
 
     // -------------------------------------------------- flash lights ----
+    // Created ONCE and ALWAYS in the scene at intensity 0: a light joining
+    // or leaving the scene changes the light count and recompiles every
+    // shader in the game (one of the director-mode stalls). Only the first
+    // slot casts shadows so stacked blasts can never multiply shadow maps.
     const LIGHTS = TUNING.fx.maxExplosionLights;
     this.lights = [];
     for (let i = 0; i < LIGHTS; i++) {
       const light = new THREE.PointLight(COLORS.explosion, 0, 32, 2);
-      // Only the first two flashes ever cast shadows; the rest are pure fill
-      // so a rocket barrage cannot stack six shadow maps in one frame.
-      light.castShadow = i < 2;
+      light.castShadow = i < 1;
       if (light.castShadow) {
         light.shadow.mapSize.set(1024, 1024);
         light.shadow.bias = -0.004;
       }
-      light.visible = false;
+      light.visible = true;
       ctx.scene.add(light);
       this.lights.push({ light, active: false, age: 0, base: 0 });
     }
@@ -302,7 +307,6 @@ export class Explosions {
     li.light.position.copy(p).add(this._v.set(0, radius * 0.35, 0));
     li.light.intensity = li.base;
     li.light.distance = 14 + radius * 5;
-    li.light.visible = true;
 
     // -------------------------------------------------------- particles --
     if (ctx.particles) {
@@ -448,7 +452,9 @@ export class Explosions {
       r.mat.opacity = 0.85 * (1 - t) * (1 - t);
     }
 
-    // Light flashes decay exponentially per TUNING.
+    // Light flashes decay exponentially per TUNING. The pooled lights stay
+    // in the scene permanently (intensity 0 when idle) so the light count —
+    // and therefore every compiled shader — never changes.
     for (const l of this.lights) {
       if (!l.active) continue;
       l.age += dt;
@@ -456,7 +462,6 @@ export class Explosions {
       l.light.intensity = l.base * k;
       if (l.light.intensity < 0.4) {
         l.active = false;
-        l.light.visible = false;
         l.light.intensity = 0;
       }
     }
@@ -467,7 +472,8 @@ export class Explosions {
     for (const f of this.fireballs) { f.active = false; f.mesh.visible = false; }
     for (const r of this.rings) { r.active = false; r.mesh.visible = false; }
     for (const l of this.lights) {
-      l.active = false; l.light.visible = false; l.light.intensity = 0;
+      l.active = false;
+      l.light.intensity = 0;
     }
     this.shake.trauma = 0;
   }

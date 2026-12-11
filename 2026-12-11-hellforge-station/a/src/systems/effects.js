@@ -18,11 +18,7 @@ function vector(value, target, fallback = null) {
   return fallback ? target.copy(fallback) : target.set(0, 0, 0);
 }
 
-/**
- * Presentation-only combat coordinator. Gameplay systems remain authoritative
- * for damage; this class turns their events into light, particles, decals,
- * sound cues and camera response.
- */
+/** Presentation-only combat coordinator. */
 export class EffectsSystem {
   constructor(scene, events, particles, decals, lighting, post) {
     this.scene = scene;
@@ -87,10 +83,6 @@ export class EffectsSystem {
       const amount = payload.goreAmount ?? payload.gore ?? 1;
       if (typeof amount !== 'number') return;
       this.gore(payload.position, payload.normal || [0, 1, 0], amount);
-
-      // A short, readable impact package accompanies every visible death:
-      // blood volume, hot fragments, a coloured light and a fresh scorch/blood
-      // decal. These use the existing pools, so repeated arena kills stay cheap.
       this.particles?.burst(
         'sparks',
         payload.position,
@@ -117,18 +109,26 @@ export class EffectsSystem {
     const styleName = typeof data.style === 'string' ? data.style : 'rocket';
     const strength = Math.max(0.05, power);
     const blastRadius = Math.max(0.5, radius);
+    const bossBlast = styleName === 'warden';
     const hasNormal = Boolean(data.normal);
     vector(data.normal || [0, 1, 0], _normal);
     if (_normal.lengthSq() < 0.001) _normal.set(0, 1, 0);
     else _normal.normalize();
 
-    this.particles?.burst(
-      'fireball',
-      _position,
-      _normal,
-      Math.floor(EFFECT_TUNING.explosion.fireballs * clamp(strength, 0.45, 2.8)),
-      0.65 * strength
-    );
+    // Fire is built from many small, translucent tongues. A handful of giant
+    // additive cards used to obscure the entire boss and read as opaque blobs.
+    const fireCount = Math.floor((bossBlast ? 5 : 8) * clamp(strength, 0.45, 2.2));
+    this.particles?.emit('fireball', _position, {
+      count: fireCount,
+      direction: _normal,
+      spread: 0.82,
+      speed: [1.2, 5.5 * strength],
+      positionJitter: Math.min(1.5, blastRadius * 0.13),
+      size: bossBlast ? 0.25 : clamp(blastRadius * 0.035, 0.14, 0.38),
+      endSize: bossBlast ? 1.15 : 1.65,
+      alpha: bossBlast ? 0.52 : 0.68,
+      life: bossBlast ? [0.22, 0.48] : [0.25, 0.62]
+    });
     this.particles?.burst(
       'sparks',
       _position,
@@ -137,12 +137,13 @@ export class EffectsSystem {
       1.1 * strength
     );
     this.particles?.emit('smoke', _position, {
-      count: Math.floor(7 * clamp(strength, 0.5, 2.4)),
+      count: Math.floor((bossBlast ? 4 : 6) * clamp(strength, 0.5, 2.2)),
       direction: _normal,
       spread: 0.8,
       speed: [1, 4.5 * strength],
       positionJitter: Math.min(1.2, blastRadius * 0.1),
-      size: clamp(blastRadius * 0.075, 0.22, 1.1)
+      size: bossBlast ? 0.34 : clamp(blastRadius * 0.065, 0.2, 0.85),
+      alpha: bossBlast ? 0.35 : 0.48
     });
     this.particles?.burst(
       'debris',
@@ -154,42 +155,42 @@ export class EffectsSystem {
 
     if (styleName === 'plasma') {
       this.particles?.emit('plasmaTrail', _position, {
-        count: Math.floor(14 * strength),
+        count: Math.floor(12 * strength),
         speed: [2, 8],
-        size: 0.13,
-        life: [0.25, 0.65]
+        size: 0.1,
+        life: [0.2, 0.55]
       });
-    } else if (styleName === 'lava' || styleName === 'warden') {
-      this.particles?.burst('lavaSplash', _position, [0, 1, 0], Math.floor(28 * strength), 1.3);
+    } else if (styleName === 'lava' || bossBlast) {
+      this.particles?.burst('lavaSplash', _position, [0, 1, 0], Math.floor(18 * strength), 1.1);
     }
 
     this.lighting?.requestFlash(
       _position,
-      data.color ?? (styleName === 'plasma' ? 0x39cfff : styleName === 'warden' ? 0xffd27a : 0xff5a18),
-      EFFECT_TUNING.explosion.lightIntensity * strength,
+      data.color ?? (styleName === 'plasma' ? 0x39cfff : bossBlast ? 0xffb86a : 0xff5a18),
+      EFFECT_TUNING.explosion.lightIntensity * strength * (bossBlast ? 0.58 : 0.82),
       Math.max(7, blastRadius * 2.25),
       EFFECT_TUNING.explosion.lightDuration * clamp(strength, 0.75, 1.8)
     );
 
     if (hasNormal || _position.y < 0.5 || data.groundDecal) {
-      this.decals?.add('scorch', _position, _normal, blastRadius * (styleName === 'warden' ? 0.65 : 0.36), undefined, data.roomId);
+      this.decals?.add('scorch', _position, _normal, blastRadius * (bossBlast ? 0.52 : 0.36), undefined, data.roomId);
     }
 
     this.shake(EFFECT_TUNING.explosion.shake * clamp(strength, 0.2, 2.2), 0.28 + strength * 0.12);
     this.post?.setHit(EFFECT_TUNING.explosion.hitFlash * clamp(strength * 0.3, 0.08, 0.65));
     this.events?.emit(EVENTS.SOUND, {
-      name: styleName === 'warden' ? 'wardenExplosion' : styleName === 'plasma' ? 'plasmaImpact' : 'explosion',
+      name: bossBlast ? 'wardenExplosion' : styleName === 'plasma' ? 'plasmaImpact' : 'explosion',
       position: _position.toArray(),
       power: strength,
       radius: blastRadius
     });
 
-    if (strength > 1.2 || styleName === 'warden') {
+    if (strength > 1.2 || bossBlast) {
       this.smokeColumns.push({
         position: _position.clone(),
-        remaining: Math.min(2.5, 0.5 + strength * 0.55),
+        remaining: Math.min(1.8, 0.45 + strength * 0.42),
         timer: 0,
-        power: strength,
+        power: strength * (bossBlast ? 0.65 : 1),
         roomId: data.roomId
       });
       if (this.smokeColumns.length > 20) this.smokeColumns.shift();
@@ -241,7 +242,7 @@ export class EffectsSystem {
     if (this.bursts.has(key)) return;
     this.bursts.add(key);
 
-    this.particles?.burst('debris', _position, _normal, Math.floor(48 * power), 1.2 * power);
+    this.particles?.burst('debris', _position, _normal, Math.floor(36 * power), 0.9 * power);
     this.particles?.burst('sparks', _position, _normal, Math.floor(42 * power), 0.85);
     this.particles?.emit('dust', _position, {
       count: Math.floor(24 * power),
@@ -253,14 +254,15 @@ export class EffectsSystem {
       roomId: cue.roomId
     });
     this.particles?.emit('fireball', _position, {
-      count: 9,
+      count: 7,
       direction: _normal,
       spread: 0.7,
       speed: [1, 4],
-      size: 0.5
+      size: 0.34,
+      alpha: 0.58
     });
     this.decals?.add('scorch', _position, _normal, 2.8 * power, undefined, cue.roomId);
-    this.lighting?.requestFlash(_position, 0xff6428, 58 * power, 17, 0.65);
+    this.lighting?.requestFlash(_position, 0xff7c38, 44 * power, 15, 0.55);
     this.shake(0.92 * power, 0.8);
     this.post?.setHit(0.24);
     this.events?.emit(EVENTS.SOUND, {
@@ -318,10 +320,6 @@ export class EffectsSystem {
 
   applyCamera(camera, dt) {
     if (!camera) return;
-
-    // Game restores the previous rendered shake before recomputing the base
-    // camera. Never subtract that shake from a newly computed director/player
-    // pose here; doing so caused positional drift and unexpected wall framing.
     this.shakenCamera = camera;
     this.appliedPosition.set(0, 0, 0);
     this.appliedRotation.set(0, 0, 0);

@@ -3,7 +3,9 @@
 // Material library for Hellforge Station. Every surface material is created
 // once, on demand, from the procedural texture sets in textures.js (or a
 // hand-built shader) and cached by name. World builders, entity builders and
-// the weapon view all pull materials through MaterialLib.get(name).
+// the weapon view all pull materials through MaterialLib.get(name). main.js
+// warms every name during load, so nothing here is built for the first time
+// while the game is running.
 //
 // Also owns the animated materials: the flowing lava ShaderMaterial (fetches
 // shaders/lava.frag), the pulsing flesh growths, the shimmering foundry water
@@ -14,6 +16,12 @@
 // (gunaccent — no longer an emissive glow, so rifle parts never read as
 // floating lamps), matte-black sight furniture and polymer grips, plus a
 // small warm gunLed emissive for ammo counters / charge gauges / muzzle rings.
+// Gun metal reflections are deliberately restrained: the venice-sunset IBL
+// is gold-tinted, and at full strength it turned every barrel into polished
+// brass — the low env intensities keep the steel reading as steel. The matte
+// furniture (polymer grips, wooden stocks) keeps an even lower env intensity:
+// it sits centimetres from the lens, and stronger reflections plus bloom
+// clipped it into pale white planks on screen.
 // ============================================================================
 
 import * as THREE from 'three';
@@ -250,14 +258,16 @@ export class MaterialLib {
       case 'lava':
         return this._buildLava();
       case 'water': {          // shimmering flood pools in the foundry
+        // Reflections restrained: at full strength the gold-tinted IBL
+        // turned the pools into sheets of pale wash across the arena floor.
         const m = new THREE.MeshStandardMaterial({
           color: 0x0d1418,
           metalness: 0.35,
-          roughness: 0.06,
+          roughness: 0.12,
           transparent: true,
           opacity: 0.86,
           envMap: this.envMap,
-          envMapIntensity: TUNING.render.envIntensityMetal * 1.4,
+          envMapIntensity: 0.7,
         });
         if (this.waterNormal) {
           m.normalMap = this.waterNormal;
@@ -269,7 +279,7 @@ export class MaterialLib {
 
       // -------------------------------------------------- emissive fixtures --
       case 'panelGlow':        // clean cyan light strips
-        return this._glow(COLORS.panelGlow, 2.4);
+        return this._glow(COLORS.panelGlow, 1.5);
       case 'panelGlowDim':
         return this._glow(COLORS.panelGlowDim, 1.3);
       case 'warning':          // hazard-orange machine slots
@@ -289,7 +299,7 @@ export class MaterialLib {
         const set = this._rep(makeMetal(128), 1, 1);
         return this._std(set, {
           color: 0x59616a, metalness: 0.88, roughness: 0.42,
-          envIntensity: TUNING.render.envIntensityMetal * 0.9,
+          envIntensity: 0.35,
           normalScale: 0.8,
         });
       }
@@ -297,7 +307,7 @@ export class MaterialLib {
         const set = this._rep(makeMetal(128), 1, 1);
         return this._std(set, {
           color: 0x2c3138, metalness: 0.9, roughness: 0.34,
-          envIntensity: 0.9, normalScale: 0.7,
+          envIntensity: 0.3, normalScale: 0.7,
         });
       }
       case 'gunSight': {      // matte-black sight furniture and bores
@@ -309,12 +319,14 @@ export class MaterialLib {
         const set = this._rep(makeConcrete(128), 1, 1);
         return this._std(set, {
           color: 0x343a41, metalness: 0.08, roughness: 0.9, normalScale: 0.6,
+          envIntensity: 0.22,
         });
       }
       case 'gunwood': {        // shotgun pump furniture
         const set = this._rep(makeConcrete(128), 1, 1);
         return this._std(set, {
           color: 0x7a4e2c, metalness: 0.05, roughness: 0.75, normalScale: 0.7,
+          envIntensity: 0.22,
         });
       }
       case 'gunaccent': {      // painted orange enamel (tube rings, saw body)

@@ -146,28 +146,14 @@ export function buildShotgun(materials) {
   ], material(materials, 'paintedMetal'));
 
   for (const x of [-0.068, 0.068]) {
-    part(
-      group,
-      new THREE.CylinderGeometry(0.047, 0.047, 1.12, 16),
-      material(materials, 'metal'),
-      [x, 0.065, -0.87],
-      [Math.PI / 2, 0, 0]
-    );
-    part(
-      group,
-      new THREE.TorusGeometry(0.049, 0.012, 6, 16),
-      material(materials, 'brass'),
-      [x, 0.065, -1.43]
-    );
+    part(group, new THREE.CylinderGeometry(0.047, 0.047, 1.12, 20), material(materials, 'metal'),
+      [x, 0.065, -0.87], [Math.PI / 2, 0, 0]);
+    part(group, new THREE.TorusGeometry(0.049, 0.012, 8, 20), material(materials, 'brass'),
+      [x, 0.065, -1.43]);
   }
 
-  part(
-    group,
-    new THREE.CylinderGeometry(0.055, 0.055, 0.94, 14),
-    material(materials, 'blackMetal'),
-    [0, -0.075, -0.79],
-    [Math.PI / 2, 0, 0]
-  );
+  part(group, new THREE.CylinderGeometry(0.055, 0.055, 0.94, 16), material(materials, 'blackMetal'),
+    [0, -0.075, -0.79], [Math.PI / 2, 0, 0]);
 
   const pump = new THREE.Group();
   pump.name = 'shotgun_pump';
@@ -175,16 +161,21 @@ export function buildShotgun(materials) {
   group.add(pump);
   part(pump, beveledBox(0.25, 0.19, 0.36, 0.035), material(materials, 'rubber'));
   for (let i = 0; i < 7; i++) {
-    part(pump, beveledBox(0.265, 0.2, 0.018, 0.005), material(materials, 'blackMetal'), [0, 0, -0.145 + i * 0.048]);
+    part(pump, beveledBox(0.265, 0.2, 0.018, 0.005), material(materials, 'blackMetal'),
+      [0, 0, -0.145 + i * 0.048]);
   }
   group.userData.pump = pump;
 
-  const bolt = part(group, beveledBox(0.12, 0.09, 0.31, 0.02), material(materials, 'metal'), [0.145, 0.07, -0.15]);
+  const bolt = part(group, beveledBox(0.12, 0.09, 0.31, 0.02), material(materials, 'metal'),
+    [0.145, 0.07, -0.15]);
   group.userData.bolt = bolt;
 
-  part(group, beveledBox(0.035, 0.1, 0.035, 0.008), material(materials, 'emissiveOrange'), [0, 0.24, -1.28]);
-  part(group, beveledBox(0.12, 0.075, 0.035, 0.012), material(materials, 'blackMetal'), [0, 0.19, -0.06]);
-  part(group, beveledBox(0.035, 0.035, 0.02, 0.005), material(materials, 'emissiveCyan'), [0, 0.205, -0.081]);
+  part(group, beveledBox(0.035, 0.1, 0.035, 0.008), material(materials, 'emissiveOrange'),
+    [0, 0.24, -1.28]);
+  part(group, beveledBox(0.12, 0.075, 0.035, 0.012), material(materials, 'blackMetal'),
+    [0, 0.19, -0.06]);
+  part(group, beveledBox(0.035, 0.035, 0.02, 0.005), material(materials, 'emissiveCyan'),
+    [0, 0.205, -0.081]);
 
   addVentBank(group, materials, 0.151, 0.015, -0.58, 6, true);
   for (const x of [-0.105, 0.105]) {
@@ -228,16 +219,18 @@ export function buildPlasma(materials) {
     part(cage, pipeBetween([x, y, -0.36], [x, y, 0.3], 0.022, 8), material(materials, 'metal'));
   }
   for (const z of [-0.34, 0.27]) {
-    part(cage, new THREE.TorusGeometry(0.14, 0.025, 7, 20), material(materials, 'brass'), [0, 0, z]);
+    part(cage, new THREE.TorusGeometry(0.14, 0.025, 8, 24), material(materials, 'brass'), [0, 0, z]);
   }
 
   const accelerator = new THREE.Group();
   accelerator.name = 'plasma_accelerator';
   accelerator.position.set(0, 0.025, -1.08);
   group.add(accelerator);
-  part(accelerator, new THREE.CylinderGeometry(0.075, 0.075, 0.63, 18), material(materials, 'plasmaCell'), [0, 0, 0], [Math.PI / 2, 0, 0]);
+  part(accelerator, new THREE.CylinderGeometry(0.075, 0.075, 0.63, 20), material(materials, 'plasmaCell'),
+    [0, 0, 0], [Math.PI / 2, 0, 0]);
   for (let i = 0; i < 5; i++) {
-    part(accelerator, new THREE.TorusGeometry(0.083, 0.012, 6, 18), material(materials, 'emissiveCyan'), [0, 0, -0.25 + i * 0.125]);
+    part(accelerator, new THREE.TorusGeometry(0.083, 0.012, 8, 20), material(materials, 'emissiveCyan'),
+      [0, 0, -0.25 + i * 0.125]);
   }
   group.userData.accelerator = accelerator;
 
@@ -246,9 +239,11 @@ export function buildPlasma(materials) {
     const cell = new THREE.Group();
     cell.position.set(side * 0.205, 0.03, -0.24);
     group.add(cell);
-    part(cell, new THREE.CylinderGeometry(0.065, 0.065, 0.48, 12), material(materials, 'plasmaCell'), [0, 0, 0], [Math.PI / 2, 0, 0]);
+    part(cell, new THREE.CylinderGeometry(0.065, 0.065, 0.48, 14), material(materials, 'plasmaCell'),
+      [0, 0, 0], [Math.PI / 2, 0, 0]);
     for (const z of [-0.24, 0.24]) {
-      part(cell, new THREE.CylinderGeometry(0.077, 0.077, 0.045, 12), material(materials, 'metal'), [0, 0, z], [Math.PI / 2, 0, 0]);
+      part(cell, new THREE.CylinderGeometry(0.077, 0.077, 0.045, 14), material(materials, 'metal'),
+        [0, 0, z], [Math.PI / 2, 0, 0]);
     }
     cells.push(cell);
   }
@@ -257,12 +252,8 @@ export function buildPlasma(materials) {
   const heatVents = [];
   for (const side of [-1, 1]) {
     for (let i = 0; i < 5; i++) {
-      const vent = part(
-        group,
-        beveledBox(0.025, 0.12, 0.045, 0.007),
-        material(materials, 'emissiveCyan'),
-        [side * 0.225, 0.015, -0.75 + i * 0.12]
-      );
+      const vent = part(group, beveledBox(0.025, 0.12, 0.045, 0.007), material(materials, 'emissiveCyan'),
+        [side * 0.225, 0.015, -0.75 + i * 0.12]);
       heatVents.push(vent);
     }
   }
@@ -288,42 +279,35 @@ export function buildRocket(materials) {
     { geometry: beveledBox(0.32, 0.08, 0.56, 0.02), position: [0, 0.22, -0.33] }
   ], material(materials, 'blackMetal'));
 
-  part(
-    group,
-    new THREE.CylinderGeometry(0.165, 0.165, 1.24, 20),
-    material(materials, 'paintedMetal'),
-    [0, 0.035, -0.83],
-    [Math.PI / 2, 0, 0]
-  );
+  part(group, new THREE.CylinderGeometry(0.165, 0.165, 1.24, 24), material(materials, 'paintedMetal'),
+    [0, 0.035, -0.83], [Math.PI / 2, 0, 0]);
   for (const z of [-0.29, -0.78, -1.37]) {
-    part(group, new THREE.TorusGeometry(0.177, 0.027, 8, 24), material(materials, 'metal'), [0, 0.035, z]);
+    part(group, new THREE.TorusGeometry(0.177, 0.027, 10, 28), material(materials, 'metal'), [0, 0.035, z]);
   }
-  part(group, new THREE.CylinderGeometry(0.135, 0.135, 0.025, 20), material(materials, 'scorched'), [0, 0.035, -1.46], [Math.PI / 2, 0, 0]);
+  part(group, new THREE.CylinderGeometry(0.135, 0.135, 0.025, 24), material(materials, 'scorched'),
+    [0, 0.035, -1.46], [Math.PI / 2, 0, 0]);
 
   const drum = new THREE.Group();
   drum.name = 'rocket_drum';
   drum.position.set(0, -0.22, -0.23);
   group.add(drum);
-  part(drum, new THREE.CylinderGeometry(0.24, 0.24, 0.29, 16), material(materials, 'metal'), [0, 0, 0], [0, 0, Math.PI / 2]);
+  part(drum, new THREE.CylinderGeometry(0.24, 0.24, 0.29, 20), material(materials, 'metal'),
+    [0, 0, 0], [0, 0, Math.PI / 2]);
   for (let i = 0; i < 4; i++) {
     const angle = i * Math.PI * 0.5;
-    part(
-      drum,
-      new THREE.CylinderGeometry(0.055, 0.055, 0.34, 10),
-      material(materials, 'hotMetal'),
-      [0, Math.sin(angle) * 0.15, Math.cos(angle) * 0.15],
-      [0, 0, Math.PI / 2]
-    );
+    part(drum, new THREE.CylinderGeometry(0.055, 0.055, 0.34, 12), material(materials, 'hotMetal'),
+      [0, Math.sin(angle) * 0.15, Math.cos(angle) * 0.15], [0, 0, Math.PI / 2]);
   }
   group.userData.drum = drum;
 
   for (const side of [-1, 1]) {
-    part(group, beveledBox(0.055, 0.24, 0.62, 0.015), material(materials, 'armour'), [side * 0.225, 0.015, -0.5]);
+    part(group, beveledBox(0.055, 0.24, 0.62, 0.015), material(materials, 'armour'),
+      [side * 0.225, 0.015, -0.5]);
     addVentBank(group, materials, side * 0.255, 0.015, -0.43, 5, true);
   }
 
   part(group, beveledBox(0.1, 0.18, 0.08, 0.018), material(materials, 'blackMetal'), [0, 0.32, -0.77]);
-  part(group, new THREE.TorusGeometry(0.055, 0.012, 6, 16), material(materials, 'emissiveOrange'), [0, 0.39, -0.79]);
+  part(group, new THREE.TorusGeometry(0.055, 0.012, 8, 20), material(materials, 'emissiveOrange'), [0, 0.39, -0.79]);
   part(group, beveledBox(0.13, 0.06, 0.025, 0.008), material(materials, 'emissiveOrange'), [0, 0.245, -0.13]);
 
   addArmAndHand(group, materials, [-0.04, -0.27, -0.65], [-0.15, 0, 0], true);
@@ -337,49 +321,77 @@ export function buildChainsaw(materials) {
   const group = new THREE.Group();
   group.name = 'viewmodel_ripsaw';
 
+  // Compact motor housing behind a long, unmistakable chain blade. Separate
+  // silver guide rails, dark chain track and individual teeth replace the old
+  // stack of boxes that read as another gun.
   hardSurface(group, [
-    { geometry: beveledBox(0.37, 0.34, 0.58, 0.06), position: [0, -0.02, -0.02] },
-    { geometry: beveledBox(0.29, 0.26, 0.35, 0.045), position: [0, 0.01, 0.43] },
-    { geometry: beveledBox(0.16, 0.4, 0.18, 0.035), position: [0, -0.3, 0.23], rotation: [-0.3, 0, 0] },
-    { geometry: beveledBox(0.13, 0.13, 0.52, 0.025), position: [-0.25, 0.08, -0.04] }
+    { geometry: beveledBox(0.32, 0.3, 0.5, 0.065), position: [0, -0.02, 0.02] },
+    { geometry: beveledBox(0.25, 0.23, 0.3, 0.05), position: [0, 0.015, 0.39] },
+    { geometry: beveledBox(0.15, 0.37, 0.17, 0.035), position: [0, -0.28, 0.22], rotation: [-0.3, 0, 0] },
+    { geometry: beveledBox(0.31, 0.075, 0.4, 0.025), position: [0, 0.18, 0.02] }
   ], material(materials, 'paintedMetal'));
 
-  part(group, new THREE.CylinderGeometry(0.17, 0.17, 0.3, 18), material(materials, 'blackMetal'), [0.21, 0, 0.02], [0, 0, Math.PI / 2]);
-  const motor = part(group, new THREE.CylinderGeometry(0.12, 0.12, 0.34, 16), material(materials, 'hotMetal'), [0.24, 0, 0.02], [0, 0, Math.PI / 2]);
+  part(group, new THREE.CylinderGeometry(0.15, 0.15, 0.29, 24), material(materials, 'blackMetal'),
+    [0.19, -0.005, 0.03], [0, 0, Math.PI / 2]);
+  const motor = part(group, new THREE.CylinderGeometry(0.105, 0.105, 0.32, 20), material(materials, 'hotMetal'),
+    [0.215, -0.005, 0.03], [0, 0, Math.PI / 2]);
   group.userData.motor = motor;
+
+  part(group, pipeBetween([-0.19, 0.16, 0.32], [-0.19, 0.16, -0.22], 0.035, 10), material(materials, 'blackMetal'));
+  part(group, pipeBetween([-0.19, 0.16, -0.22], [-0.08, 0.16, -0.34], 0.035, 10), material(materials, 'blackMetal'));
+  addVentBank(group, materials, 0.18, 0.015, 0.24, 5, true);
 
   const blade = new THREE.Group();
   blade.name = 'ripsaw_blade';
-  blade.position.set(0, 0.035, -0.37);
+  blade.position.set(0, 0.035, -0.29);
   group.add(blade);
-  part(blade, beveledBox(0.115, 0.075, 1.18, 0.025), material(materials, 'metal'), [0, 0, -0.52]);
-  part(blade, beveledBox(0.065, 0.035, 1.06, 0.012), material(materials, 'scorched'), [0, 0, -0.54]);
+
+  part(blade, beveledBox(0.14, 0.07, 1.08, 0.03), material(materials, 'metal'), [0, 0, -0.54]);
+  part(blade, beveledBox(0.082, 0.078, 1.02, 0.018), material(materials, 'blackMetal'), [0, -0.002, -0.55]);
+  part(blade, beveledBox(0.036, 0.084, 0.94, 0.009), material(materials, 'scorched'), [0, -0.003, -0.55]);
+
+  const nose = part(blade, new THREE.CylinderGeometry(0.071, 0.071, 0.074, 18), material(materials, 'metal'),
+    [0, 0, -1.075], null, [1, 1, 1]);
+  nose.rotation.x = 0;
 
   const teeth = [];
   for (const side of [-1, 1]) {
-    for (let i = 0; i < 17; i++) {
+    for (let i = 0; i < 18; i++) {
       const tooth = part(
         blade,
-        new THREE.ConeGeometry(0.035, 0.09, 4),
-        material(materials, i % 3 === 0 ? 'hotMetal' : 'metal'),
-        [side * 0.085, 0, -i * 0.065],
-        [0, 0, side * Math.PI / 2]
+        beveledBox(0.048, 0.052, 0.068, 0.008),
+        material(materials, i % 4 === 0 ? 'hotMetal' : 'metal'),
+        [side * 0.092, 0, -i * 0.058],
+        [0, side * 0.25, 0]
       );
       tooth.userData.chainSide = side;
       tooth.userData.chainIndex = i;
       teeth.push(tooth);
     }
   }
+  for (let i = 0; i < 7; i++) {
+    const angle = -Math.PI * 0.5 + (i / 6) * Math.PI;
+    const tooth = part(
+      blade,
+      beveledBox(0.045, 0.052, 0.064, 0.008),
+      material(materials, 'metal'),
+      [Math.sin(angle) * 0.09, 0, -1.075 - Math.cos(angle) * 0.07],
+      [0, -angle, 0]
+    );
+    tooth.userData.chainNose = true;
+    teeth.push(tooth);
+  }
   group.userData.teeth = teeth;
 
-  const driveWheel = part(group, new THREE.TorusGeometry(0.13, 0.035, 7, 18), material(materials, 'brass'), [0, 0.035, -0.35]);
+  const driveWheel = part(group, new THREE.TorusGeometry(0.115, 0.026, 10, 24), material(materials, 'brass'),
+    [0, 0.035, -0.285]);
   group.userData.driveWheel = driveWheel;
-  part(group, beveledBox(0.16, 0.055, 0.22, 0.012), material(materials, 'emissiveRed'), [0, 0.2, -0.08]);
-  addVentBank(group, materials, 0.24, 0.02, 0.24, 5, true);
-  addArmAndHand(group, materials, [0.04, -0.35, 0.21], [-0.35, 0, 0], false);
-  addArmAndHand(group, materials, [-0.27, -0.04, -0.08], [0, 0, -0.35], true);
-  makeMuzzle(group, materials, [0, 0.035, -1.45], 0.055);
-  group.userData.swayWeight = 1.1;
+  part(group, beveledBox(0.13, 0.045, 0.18, 0.012), material(materials, 'emissiveRed'), [0, 0.205, -0.055]);
+
+  addArmAndHand(group, materials, [0.035, -0.32, 0.2], [-0.35, 0, 0], false);
+  addArmAndHand(group, materials, [-0.2, 0.08, -0.12], [0.05, 0, -0.42], true);
+  makeMuzzle(group, materials, [0, 0.035, -1.43], 0.04);
+  group.userData.swayWeight = 0.9;
   return group;
 }
 
@@ -500,11 +512,11 @@ export class WeaponRig {
   kick(recoil = 1) {
     this.recoil = Math.max(this.recoil, recoil);
     this.recoilVelocity += recoil * 5.5;
-    this.flashDuration = this.currentName === 'plasma' ? 0.045 : this.currentName === 'rocket' ? 0.1 : 0.075;
+    this.flashDuration = this.currentName === 'plasma' ? 0.04 : this.currentName === 'rocket' ? 0.065 : 0.065;
     this.flashRemaining = this.flashDuration;
     const tuning = WEAPON_TUNING[this.currentName];
     this.muzzleLight.color.setHex(tuning?.muzzleColor || 0xffa050);
-    this.muzzleLight.intensity = (tuning?.muzzleIntensity || 8) * 11;
+    this.muzzleLight.intensity = (tuning?.muzzleIntensity || 8) * 8;
     this.muzzleLight.visible = true;
     const flash = this.current?.userData?.muzzle?.userData?.flash;
     if (flash && this.currentName !== 'chainsaw') flash.visible = true;
@@ -583,8 +595,9 @@ export class WeaponRig {
     if (data.teeth) {
       const speed = firing || this.state.glory ? WEAPON_TUNING.chainsaw.revSpeed : 1.2;
       for (const tooth of data.teeth) {
+        if (tooth.userData.chainNose) continue;
         const index = tooth.userData.chainIndex;
-        tooth.position.z = -((index * 0.065 + time * speed * 0.065) % 1.105);
+        tooth.position.z = -((index * 0.058 + time * speed * 0.058) % 1.044);
       }
     }
   }
@@ -630,13 +643,13 @@ export class WeaponRig {
         flash.visible = true;
         flash.rotation.z = time * 43;
         flash.scale.set(
-          0.45 + fraction * 0.55,
-          0.45 + fraction * 0.55,
-          1.2 + fraction * 2.5
+          0.35 + fraction * 0.35,
+          0.35 + fraction * 0.35,
+          0.75 + fraction * 1.15
         );
       }
       const tuning = WEAPON_TUNING[this.currentName];
-      this.muzzleLight.intensity = (tuning?.muzzleIntensity || 8) * 11 * fraction * fraction;
+      this.muzzleLight.intensity = (tuning?.muzzleIntensity || 8) * 8 * fraction * fraction;
       this.muzzleLight.visible = true;
     } else {
       const flash = this.current?.userData?.muzzle?.userData?.flash;
@@ -664,8 +677,6 @@ export class WeaponRig {
       if (outDirection) this.camera.getWorldDirection(outDirection);
     }
     if (outDirection && this.camera) {
-      // Ballistics use the player's exact point of aim; the muzzle supplies only
-      // its physical origin, avoiding convergence errors at close range.
       this.camera.getWorldDirection(_muzzlePosition);
       if (_muzzlePosition.lengthSq() > 0.001) outDirection.copy(_muzzlePosition).normalize();
     }

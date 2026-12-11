@@ -177,7 +177,7 @@ canvas {
 .hud-bottom {
   position: absolute;
   right: clamp(14px, 2.2vw, 32px);
-  bottom: clamp(38px, 4.5vw, 66px);
+  bottom: clamp(48px, 5vw, 72px);
   left: clamp(14px, 2.2vw, 32px);
   display: grid;
   grid-template-columns: minmax(270px, 0.9fr) minmax(280px, 1.35fr) minmax(230px, 0.8fr);
@@ -552,8 +552,6 @@ canvas {
   transition: opacity 1s, filter 1s;
 }
 
-/* Chapter cards sit in the quiet band immediately above the action, use a
-   shorter timed presence, and never cover the door or centre-screen demons. */
 .hud-caption {
   position: absolute;
   top: clamp(82px, 10.5vh, 104px);
@@ -596,14 +594,18 @@ canvas {
 }
 
 .hud-caption.caption-minor {
-  top: 66%;
+  top: auto;
+  bottom: clamp(140px, 18vh, 185px);
   min-width: 0;
-  padding: 6px 16px;
+  padding: 5px 14px;
+  border-color: rgba(255, 112, 43, 0.16);
+  background: rgba(6, 9, 12, 0.78);
 }
 
 .hud-caption.caption-minor .hud-caption-text {
   color: var(--hud-hot);
-  font-size: clamp(13px, 1.2vw, 19px);
+  font-size: clamp(11px, 0.95vw, 15px);
+  letter-spacing: 0.18em;
 }
 
 .caption-enter { animation: caption-enter 300ms cubic-bezier(.17,.85,.25,1); }
@@ -682,13 +684,15 @@ canvas {
 
 .hud-controls {
   position: absolute;
-  bottom: 10px;
+  bottom: 8px;
   left: 50%;
+  z-index: 3;
   display: flex;
   gap: 15px;
-  max-width: 94vw;
+  max-width: min(94vw, 1100px);
   padding: 6px 15px;
-  color: #7f8b8d;
+  overflow: hidden;
+  color: #8e999b;
   font-size: 8px;
   letter-spacing: 0.1em;
   transform: translateX(-50%);
@@ -802,6 +806,13 @@ canvas {
   to { box-shadow: inset 0 0 130px rgba(255, 0, 0, 0.18); }
 }
 
+@media (max-width: 1100px) {
+  .hud-controls {
+    gap: 10px;
+    font-size: 7px;
+  }
+}
+
 @media (max-width: 900px) {
   .hud-bottom {
     grid-template-columns: 1fr 0.85fr;
@@ -845,7 +856,7 @@ canvas {
 
   .hud-bottom {
     right: 10px;
-    bottom: 38px;
+    bottom: 44px;
     left: 10px;
   }
 
@@ -875,6 +886,11 @@ canvas {
     min-width: 72vw;
     max-width: 82vw;
     padding: 6px 10px;
+  }
+
+  .hud-caption.caption-minor {
+    top: auto;
+    bottom: 150px;
   }
 
   .hud-caption-subtext { letter-spacing: 0.1em; }

@@ -1,4 +1,6 @@
 import { Game } from './game.js';
+import { installTourPolish } from './director/tourpolish.js';
+import { installRenderPolish } from './render/renderpolish.js';
 
 const container = document.getElementById('game-container');
 const hudRoot = document.getElementById('hud');
@@ -35,6 +37,8 @@ async function boot() {
     };
 
     await game.init();
+    installRenderPolish(game);
+    installTourPolish(game.director);
     game.start();
 
     window.addEventListener('resize', () => game?.resize(), { passive: true });

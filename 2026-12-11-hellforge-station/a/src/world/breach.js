@@ -51,12 +51,7 @@ function fracturedPlate(width, height, rng, depth = 0.18) {
   return geometry;
 }
 
-/**
- * A physical corridor breach. The wall is assembled from independent, cracked
- * metal/concrete plates. On detonation those exact plates become ballistic
- * debris, revealing a recessed basalt/flesh cavity with flowing lava and a
- * persistent orange hell light. No flat black panel or single red blob is used.
- */
+/** A physical corridor breach with a recessed, detailed hell cavity. */
 export function createBreachSetpiece(world, materials) {
   const room = world?.roomGroups?.get?.('corridor') || world?.group;
   const group = new THREE.Group();
@@ -79,7 +74,6 @@ export function createBreachSetpiece(world, materials) {
   const rng = new RNG(0xb12ea5);
   const shards = [];
 
-  // Individually modelled wall pieces, with irregular seams and exposed edges.
   const rows = 4;
   const columns = 3;
   const cellW = width / columns;
@@ -99,6 +93,7 @@ export function createBreachSetpiece(world, materials) {
       );
       plate.userData.homePosition = plate.position.clone();
       plate.userData.homeQuaternion = plate.quaternion.clone();
+      plate.userData.homeScale = plate.scale.clone();
       shards.push({
         mesh: plate,
         velocity: new THREE.Vector3(),
@@ -111,20 +106,12 @@ export function createBreachSetpiece(world, materials) {
   }
 
   for (const zSide of [-1, 1]) {
-    mesh(
-      cover,
-      beveledBox(0.34, height + 0.25, 0.18, 0.035),
-      material(materials, 'blackMetal'),
-      [x - 0.05, centreY, centreZ + zSide * (width * 0.5 + 0.06)]
-    );
+    mesh(cover, beveledBox(0.34, height + 0.25, 0.18, 0.035), material(materials, 'blackMetal'),
+      [x - 0.05, centreY, centreZ + zSide * (width * 0.5 + 0.06)]);
   }
   for (const ySide of [-1, 1]) {
-    mesh(
-      cover,
-      beveledBox(0.34, 0.18, width + 0.3, 0.035),
-      material(materials, 'blackMetal'),
-      [x - 0.05, centreY + ySide * (height * 0.5 + 0.06), centreZ]
-    );
+    mesh(cover, beveledBox(0.34, 0.18, width + 0.3, 0.035), material(materials, 'blackMetal'),
+      [x - 0.05, centreY + ySide * (height * 0.5 + 0.06), centreZ]);
   }
 
   const crackPaths = [
@@ -135,23 +122,13 @@ export function createBreachSetpiece(world, materials) {
   for (const path of crackPaths) {
     for (let i = 0; i < path.length - 1; i++) {
       mesh(cover, pipeBetween(path[i], path[i + 1], 0.034, 6), material(materials, 'blackMetal'));
-      const crack = mesh(
-        cover,
-        pipeBetween(path[i], path[i + 1], 0.011 + (i % 2) * 0.004, 5),
-        material(materials, 'emissiveRed')
-      );
+      const crack = mesh(cover, pipeBetween(path[i], path[i + 1], 0.011 + (i % 2) * 0.004, 5), material(materials, 'emissiveRed'));
       crack.castShadow = false;
     }
   }
 
-  // The recess has real depth: rear basalt, an offset molten fissure, a jagged
-  // rock throat, torn insulation and several rings of inward-facing teeth.
-  mesh(
-    cavity,
-    beveledBox(0.35, height - 0.1, width - 0.1, 0.04),
-    material(materials, 'basalt'),
-    [x + 0.62, centreY, centreZ]
-  );
+  mesh(cavity, beveledBox(0.35, height - 0.1, width - 0.1, 0.04), material(materials, 'basalt'),
+    [x + 0.62, centreY, centreZ]);
 
   const fissure = mesh(
     cavity,
@@ -192,31 +169,28 @@ export function createBreachSetpiece(world, materials) {
       cavity,
       beveledBox(0.07, rng.range(0.35, 0.9), rng.range(0.18, 0.44), 0.015),
       material(materials, 'paintedMetal'),
-      [
-        x - rng.range(0.08, 0.34),
-        top ? rng.range(3.75, 4.25) : rng.range(0.15, 2.8),
-        centreZ + side * rng.range(width * 0.35, width * 0.49)
-      ],
+      [x - rng.range(0.08, 0.34), top ? rng.range(3.75, 4.25) : rng.range(0.15, 2.8), centreZ + side * rng.range(width * 0.35, width * 0.49)],
       [rng.range(-0.5, 0.5), rng.range(-0.35, 0.35), side * rng.range(0.35, 1.05)],
       null,
       'bent_steel_shard'
     );
   }
 
+  // Thin, attached torn flaps follow the rim. There is no free-floating red
+  // sphere in the middle of the opening.
   const fleshSites = [
-    [0.55, 23.1, 0.38], [1.4, 22.85, 0.32], [3.45, 23.15, 0.4],
-    [0.45, 26.85, 0.36], [2.7, 27.15, 0.38], [3.85, 26.25, 0.32],
-    [3.65, 24.55, 0.28]
+    [0.55, 22.95, 0.26, 0.7], [1.45, 22.82, 0.23, 0.85], [3.5, 23.02, 0.25, 0.72],
+    [0.5, 27.02, 0.25, 0.72], [2.7, 27.15, 0.23, 0.8], [3.8, 26.75, 0.21, 0.62]
   ];
-  fleshSites.forEach(([y, z, size], index) => {
+  fleshSites.forEach(([y, z, size, stretch], index) => {
     mesh(
       cavity,
       fleshGeometry(size, 5700 + index * 17),
-      material(materials, index % 3 === 0 ? 'demonFlesh' : 'flesh'),
-      [x + 0.03, y, z],
-      [rng.next(), rng.next(), rng.next()],
-      [0.3, 1.15, 1.35],
-      'torn_flesh_flap'
+      material(materials, index % 3 === 0 ? 'demonHide' : 'flesh'),
+      [x + 0.16, y, z],
+      [0.1, rng.range(-0.15, 0.15), rng.range(-0.2, 0.2)],
+      [0.18, stretch, 1.35],
+      'attached_torn_flesh_flap'
     );
   });
 
@@ -242,37 +216,23 @@ export function createBreachSetpiece(world, materials) {
 
   for (const zSide of [-1, 1]) {
     for (let i = 0; i < 7; i++) {
-      mesh(
-        cavity,
-        boneSpireGeometry(0.38 + (i % 3) * 0.13, 6100 + i + zSide),
-        material(materials, 'bone'),
-        [x - 0.12, 0.48 + i * 0.54, centreZ + zSide * (width * 0.4)],
-        [0.1, 0, zSide * 1.2],
-        null,
-        'inward_bone_tooth'
-      );
+      mesh(cavity, boneSpireGeometry(0.38 + (i % 3) * 0.13, 6100 + i + zSide), material(materials, 'bone'),
+        [x - 0.12, 0.48 + i * 0.54, centreZ + zSide * (width * 0.4)], [0.1, 0, zSide * 1.2], null, 'inward_bone_tooth');
     }
   }
   for (let i = 0; i < 9; i++) {
     const z = centreZ - width * 0.36 + (i / 8) * width * 0.72;
-    mesh(
-      cavity,
-      boneSpireGeometry(0.34 + (i % 2) * 0.16, 6300 + i),
-      material(materials, 'bone'),
-      [x - 0.13, 0.18, z],
-      [0, 0, -1.22],
-      null,
-      'lower_jaw_tooth'
-    );
+    mesh(cavity, boneSpireGeometry(0.34 + (i % 2) * 0.16, 6300 + i), material(materials, 'bone'),
+      [x - 0.13, 0.18, z], [0, 0, -1.22], null, 'lower_jaw_tooth');
   }
 
-  const hellLight = new THREE.PointLight(0xff541c, 7, 15, 1.7);
+  const hellLight = new THREE.PointLight(0xff7838, 4, 14, 1.75);
   hellLight.name = 'breach_hell_light';
   hellLight.position.set(x - 0.42, centreY + 0.1, centreZ);
   hellLight.castShadow = false;
   group.add(hellLight);
 
-  const deepLight = new THREE.PointLight(0xffb044, 3, 9, 2);
+  const deepLight = new THREE.PointLight(0xffb56a, 2, 9, 2);
   deepLight.name = 'breach_deep_core_light';
   deepLight.position.set(x + 0.18, centreY, centreZ);
   deepLight.castShadow = false;
@@ -303,45 +263,42 @@ export function createBreachSetpiece(world, materials) {
         shard.active = true;
         shard.settled = false;
         shard.age = 0;
+        object.scale.copy(object.userData.homeScale).multiplyScalar(rng.range(0.55, 0.82));
         shard.velocity.set(
-          -rng.range(3.8, 9.5),
-          rng.range(1.4, 6.8) + (object.position.y - centreY) * 0.55,
-          rng.range(-4.6, 4.6) + (object.position.z - centreZ) * 0.45
+          -rng.range(2.1, 5.2),
+          rng.range(0.5, 3.2) + (object.position.y - centreY) * 0.25,
+          rng.range(-2.2, 2.2) + (object.position.z - centreZ) * 0.2
         );
-        shard.angular.set(
-          rng.range(-8, 8),
-          rng.range(-10, 10),
-          rng.range(-8, 8)
-        );
+        shard.angular.set(rng.range(-7, 7), rng.range(-8, 8), rng.range(-7, 7));
       }
-      hellLight.intensity = 135;
-      deepLight.intensity = 72;
+      hellLight.intensity = 68;
+      deepLight.intensity = 38;
       return true;
     },
 
     update(dt, time = 0) {
       this.time = time;
-      this.lightEnergy = damp(this.lightEnergy, this.broken ? 0.34 : 0.03, 2.2, dt);
+      this.lightEnergy = damp(this.lightEnergy, this.broken ? 0.28 : 0.03, 2.2, dt);
       const flicker = 0.91 + Math.sin(time * 17.3) * 0.055 + Math.sin(time * 31.7) * 0.035;
-      hellLight.intensity = (7 + this.lightEnergy * 112) * flicker;
-      deepLight.intensity = (3 + this.lightEnergy * 58) * (0.9 + Math.sin(time * 8.1) * 0.1);
+      hellLight.intensity = (4 + this.lightEnergy * 58) * flicker;
+      deepLight.intensity = (2 + this.lightEnergy * 32) * (0.9 + Math.sin(time * 8.1) * 0.1);
 
       for (const shard of shards) {
         if (!shard.active || shard.settled) continue;
         shard.age += dt;
-        shard.velocity.y -= 17 * dt;
+        shard.velocity.y -= 19 * dt;
         shard.mesh.position.addScaledVector(shard.velocity, dt);
         shard.mesh.rotation.x += shard.angular.x * dt;
         shard.mesh.rotation.y += shard.angular.y * dt;
         shard.mesh.rotation.z += shard.angular.z * dt;
 
-        if (shard.mesh.position.y < 0.1) {
-          shard.mesh.position.y = 0.1;
+        if (shard.mesh.position.y < 0.08) {
+          shard.mesh.position.y = 0.08;
           if (Math.abs(shard.velocity.y) > 0.65) {
-            shard.velocity.y *= -0.27;
-            shard.velocity.x *= 0.63;
-            shard.velocity.z *= 0.63;
-            shard.angular.multiplyScalar(0.65);
+            shard.velocity.y *= -0.22;
+            shard.velocity.x *= 0.58;
+            shard.velocity.z *= 0.58;
+            shard.angular.multiplyScalar(0.58);
           } else {
             shard.velocity.set(0, 0, 0);
             shard.angular.set(0, 0, 0);
@@ -349,13 +306,11 @@ export function createBreachSetpiece(world, materials) {
           }
         }
 
-        // Pieces stay in the corridor as physical-looking rubble. Pieces that
-        // travelled far sideways are slowed instead of becoming stray props.
-        if (shard.mesh.position.z < 17 || shard.mesh.position.z > 33) {
-          shard.velocity.z *= -0.25;
-          shard.mesh.position.z = clamp(shard.mesh.position.z, 17, 33);
+        if (shard.mesh.position.z < 20 || shard.mesh.position.z > 30) {
+          shard.velocity.z *= -0.2;
+          shard.mesh.position.z = clamp(shard.mesh.position.z, 20, 30);
         }
-        if (shard.age > 7) {
+        if (shard.age > 5) {
           shard.active = false;
           shard.settled = true;
         }
@@ -373,10 +328,11 @@ export function createBreachSetpiece(world, materials) {
         shard.angular.set(0, 0, 0);
         shard.mesh.position.copy(shard.mesh.userData.homePosition);
         shard.mesh.quaternion.copy(shard.mesh.userData.homeQuaternion);
+        shard.mesh.scale.copy(shard.mesh.userData.homeScale);
         shard.mesh.visible = true;
       }
-      hellLight.intensity = 7;
-      deepLight.intensity = 3;
+      hellLight.intensity = 4;
+      deepLight.intensity = 2;
     },
 
     dispose() {

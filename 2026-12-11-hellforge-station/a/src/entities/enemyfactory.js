@@ -105,8 +105,6 @@ function createPalette(materials, type) {
   }
 
   if (type === 'imp') {
-    // Layered, rough organic hide rather than glossy red plastic. The existing
-    // seamless flesh albedo/normal/roughness maps remain fully active.
     palette.flesh.color.set(0x71382f);
     palette.flesh.roughness = 0.79;
     palette.flesh.metalness = 0;
@@ -268,6 +266,15 @@ function addSpikes(parent, material, placements, size) {
 }
 
 function registerRigParts(rig) {
+  // Heavy demons add more pieces after the base humanoid is built. Registration
+  // is therefore deliberately idempotent: it can run before those additions
+  // and once more when the complete rig leaves the factory.
+  rig.joints = Object.create(null);
+  rig.meshes.length = 0;
+  rig.armourPlates.length = 0;
+  rig.eyes.length = 0;
+  rig.wounds.length = 0;
+
   rig.group.traverse(object => {
     if (object.isGroup && object.name) rig.joints[object.name] = object;
     if (object.isMesh) {
@@ -344,8 +351,6 @@ function buildHumanoid(rig, config) {
       );
     }
   } else {
-    // Overlapping anatomical ribs follow the torso instead of a rectangular
-    // metal plate. Their varying lengths make a readable demonic silhouette.
     for (let row = 0; row < 5; row++) {
       for (const side of [-1, 1]) {
         const rib = mesh(
@@ -583,6 +588,10 @@ function buildHumanoid(rig, config) {
   rig.parts.legs = legs;
   rig.parts.pelvis = pelvis;
   rig.parts.jaw = jaw;
+
+  // Brute and Warden detailing below relies on these joints existing now,
+  // rather than only after EnemyFactory.create() finishes.
+  registerRigParts(rig);
 }
 
 function buildImp(rig) {

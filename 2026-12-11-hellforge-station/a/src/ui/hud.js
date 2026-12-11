@@ -13,10 +13,7 @@ function number(value, fallback = 0) {
   return Number.isFinite(value) ? value : fallback;
 }
 
-/**
- * DOM presentation only. The canvas remains unobstructed; every interactive
- * overlay element uses pointer-events:none and gameplay stays in WebGL.
- */
+/** DOM presentation only; gameplay remains unobstructed in WebGL. */
 export class HUD {
   constructor(root) {
     this.root = typeof root === 'string' ? document.querySelector(root) : root;
@@ -102,6 +99,7 @@ export class HUD {
     this.root.querySelectorAll('[data-hud]').forEach(element => {
       this.elements[element.dataset.hud] = element;
     });
+    this.ammoDivider = this.root.querySelector('.ammo-divider');
     this.player = null;
     this.weapons = null;
     this.encounters = null;
@@ -260,13 +258,11 @@ export class HUD {
     this.root.classList.toggle('hud-director-mode', director);
     this.elements.mode.textContent = director ? 'DIRECTOR' : 'SLAYER';
     this.elements.status.textContent = director ? 'DIRECTOR TOUR ACTIVE' : 'MANUAL COMBAT CONTROL';
-    this.elements.controls.querySelector('b').textContent = director ? 'F1 / P' : 'F1 / P';
+    this.elements.controls.querySelector('b').textContent = 'F1 / P';
     this.elements.controls.querySelector('span').lastChild.textContent = director ? ' TAKE CONTROL' : ' RESUME TOUR';
   }
 
   updateWeapons(state) {
-    // Game.update supplies the WeaponSystem itself. Convert it to its HUD
-    // view-model instead of reading nonexistent name/ammo fields from it.
     const weaponState = state.weapons?.getHudState
       ? state.weapons.getHudState()
       : state.weapons || this.weapons?.getHudState?.();
@@ -278,11 +274,16 @@ export class HUD {
       this.buildWeaponSlots(weaponState.weapons || WEAPON_TUNING.order);
     }
     this.elements['weapon-name'].textContent = weaponState.name || '';
-    this.elements.magazine.textContent = weaponState.magazine === null ? '∞' : String(weaponState.magazine ?? 0).padStart(2, '0');
-    this.elements.reserve.textContent = weaponState.reserve === null ? '' : String(weaponState.reserve ?? 0).padStart(3, '0');
-    this.elements['ammo-label'].textContent = weaponState.ammoType
-      ? `${weaponState.ammoType.toUpperCase()} // RESERVE`
-      : 'DEMONIC RIPSAW';
+
+    const melee = weaponState.reserve === null || weaponState.reserve === undefined;
+    this.elements.magazine.textContent = melee ? '∞' : String(weaponState.magazine ?? 0).padStart(2, '0');
+    this.elements.reserve.textContent = melee ? '' : String(weaponState.reserve ?? 0).padStart(3, '0');
+    this.elements.reserve.hidden = melee;
+    if (this.ammoDivider) this.ammoDivider.hidden = melee;
+    this.elements['ammo-label'].textContent = melee
+      ? 'RIPSAW // NO AMMO REQUIRED'
+      : `${weaponState.ammoType.toUpperCase()} // RESERVE`;
+
     this.elements.reload.textContent = weaponState.overheated
       ? 'VENTING CORE'
       : weaponState.reloading

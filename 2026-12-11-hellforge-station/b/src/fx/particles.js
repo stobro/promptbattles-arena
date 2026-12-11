@@ -4,15 +4,18 @@
 //  - GPU point sprites in two pools: ADDITIVE (sparks, embers, plasma trails)
 //    and ALPHA-BLENDED (smoke, blood mist). Custom shader with per-particle
 //    size + RGBA so brightness, growth and fade are all per-particle. Point
-//    sizes are CLAMPED in the shader: without a cap, a particle centimetres
-//    from the lens balloons into a screen-filling overexposed blob — the cap
-//    and a minimum perspective distance keep near-camera embers as readable
-//    glints instead of giant washed-out bokeh discs.
+//    sizes follow true perspective (aSize scales with 1/distance) and are
+//    CLAMPED per pool in the shader: without the distance-proportional
+//    scaling every particle pinned to the pixel cap and drifted embers
+//    rendered as giant soft bokeh discs across the frame; with it, near
+//    sparks stay readable glints and distant embers shrink to cinders.
 //  - InstancedMesh pool for shell casings (brass cylinders with real bounce,
 //    spin and a short metallic ring when they settle).
 //  - InstancedMesh pool for debris chunks (angular rock/metal shards that
 //    tumble, bounce and rest).
 // Per-type velocity / gravity / drag / colour / size curves live in TYPES.
+// EVERY burst count is hard-capped (40): no caller — however extreme its
+// damage math — can flood a pool in a single frame.
 // All randomness uses the shared helpers from core/loop.js.
 // clear() fully wipes every pool INCLUDING the instanced matrices, so a tour
 // loop reset never leaves casings or debris frozen mid-air.
@@ -21,6 +24,9 @@
 import * as THREE from 'three';
 import { rand, randRange, TAU, randomDir, clamp } from '../core/loop.js';
 import { TUNING, COLORS } from '../data/tuning.js';
+
+// Hard cap on particles emitted per spawn() burst.
+const MAX_BURST = 40;
 
 // ----------------------------------------------------------- sprite texture
 /** Radial soft disc used by every point-sprite particle. */
@@ -42,18 +48,19 @@ function makeSpriteTexture() {
 }
 
 // --------------------------------------------------------- point pool shader
-// gl_PointSize is bounded: a minimum perspective distance (0.8 m) plus a hard
-// pixel cap keep near-camera sparks and embers as readable glints instead of
-// giant washed-out bloom blobs.
+// Point size is perspective-correct (aSize * uScale / view distance) with a
+// per-pool pixel cap uCap and a minimum perspective distance: near sparks
+// stay small glints, far embers shrink away — never uniform bokeh discs.
 const POINT_VERT = /* glsl */`
 attribute float aSize;
 attribute vec4 aColor;
 uniform float uScale;
+uniform float uCap;
 varying vec4 vColor;
 void main() {
   vColor = aColor;
   vec4 mv = modelViewMatrix * vec4(position, 1.0);
-  gl_PointSize = min(aSize * uScale / max(0.8, -mv.z), 48.0);
+  gl_PointSize = min(aSize * uScale / max(0.8, -mv.z), uCap);
   gl_Position = projectionMatrix * mv;
 }`;
 
@@ -69,9 +76,10 @@ void main() {
 /**
  * One pool of up to `count` point-sprite particles sharing a single draw
  * call. CPU integrates; GPU just draws. Dead particles get aSize = 0.
+ * cap: maximum on-screen point size in pixels for this pool.
  */
 class PointPool {
-  constructor(scene, count, additive, spriteTex) {
+  constructor(scene, count, additive, spriteTex, cap) {
     this.count = count;
     this.cursor = 0;
 
@@ -92,7 +100,11 @@ class PointPool {
     g.setAttribute('aSize', new THREE.BufferAttribute(this.size, 1));
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5);
 
-    this.uniforms = { uMap: { value: spriteTex }, uScale: { value: 400 } };
+    this.uniforms = {
+      uMap: { value: spriteTex },
+      uScale: { value: 16 },
+      uCap: { value: cap },
+    };
     const mat = new THREE.ShaderMaterial({
       uniforms: this.uniforms,
       vertexShader: POINT_VERT,
@@ -149,9 +161,12 @@ class PointPool {
   }
 
   update(dt) {
-    // Projection scale for point size: pixels per world unit at z=1.
+    // Perspective scale for point sizes: a particle of size s reads as
+    // roughly s pixels at ~10 m and grows/shrinks with 1/distance from
+    // there. (The old 0.62 factor made virtually every particle slam into
+    // the pixel cap, rendering embers as huge washed bokeh discs.)
     const dpr = window.devicePixelRatio || 1;
-    this.uniforms.uScale.value = window.innerHeight * dpr * 0.62;
+    this.uniforms.uScale.value = window.innerHeight * dpr * 0.0072;
 
     const { pos, vel, col, size, sizeVel, life, maxLife, grav, drag, baseA } = this;
     for (let i = 0; i < this.count; i++) {
@@ -353,8 +368,10 @@ const TYPES = {
 export class Particles {
   constructor(scene) {
     this.spriteTex = makeSpriteTexture();
-    this.add = new PointPool(scene, 2048, true, this.spriteTex);
-    this.alpha = new PointPool(scene, 1024, false, this.spriteTex);
+    // Pixel caps per pool: additive glints stay small and crisp; alpha puffs
+    // (smoke, blood mist) may grow larger since they are soft-edged.
+    this.add = new PointPool(scene, 2048, true, this.spriteTex, 30);
+    this.alpha = new PointPool(scene, 1024, false, this.spriteTex, 90);
 
     // ---------------------------------------------------- shell casings ----
     const casingGeo = new THREE.CylinderGeometry(0.016, 0.019, 0.058, 6);
@@ -382,7 +399,7 @@ export class Particles {
   /**
    * Spawn particles of `type` at world pos [x,y,z] (or THREE.Vector3).
    * opts (all optional, defaults per type):
-   *  count      number of particles
+   *  count      number of particles (hard-capped at MAX_BURST)
    *  dir        [3] base direction (unit-ish); spread randomises around it
    *  spread     radians of cone spread around dir (default pi = sphere)
    *  speed      [min,max] speed range
@@ -405,7 +422,7 @@ export class Particles {
       case 'blood': return this._pointBurst(this.alpha, TYPES.blood, x, y, z, opts);
       case 'plasmaTrail': return this._pointBurst(this.add, TYPES.plasmaTrail, x, y, z, opts);
       case 'casing': {
-        const count = opts.count ?? 1;
+        const count = Math.min(MAX_BURST, opts.count ?? 1);
         const dir = opts.dir ?? [0, 1, 0];
         for (let n = 0; n < count; n++) {
           this._scatterVel(dir, opts.spread ?? 1.1, opts.speed ?? [2.4, 4.2], 0);
@@ -423,7 +440,7 @@ export class Particles {
         return;
       }
       case 'debris': {
-        const count = opts.count ?? 8;
+        const count = Math.min(MAX_BURST, opts.count ?? 8);
         const dir = opts.dir ?? [0, 1, 0];
         for (let n = 0; n < count; n++) {
           this._scatterVel(dir, opts.spread ?? Math.PI, opts.speed ?? [3, 9], 0);
@@ -445,7 +462,9 @@ export class Particles {
 
   // -------------------------------------------------------- point bursts --
   _pointBurst(pool, def, x, y, z, opts) {
-    const count = opts.count ?? 6;
+    // Hard cap: no single burst may ask the pool for more than MAX_BURST
+    // particles, whatever the caller's damage math produced.
+    const count = Math.min(MAX_BURST, opts.count ?? 6);
     const spread = opts.spread ?? Math.PI;
     const speed = opts.speed ?? def.speed;
     const dir = opts.dir ?? null;

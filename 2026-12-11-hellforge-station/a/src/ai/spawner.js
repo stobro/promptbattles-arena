@@ -44,6 +44,7 @@ export class EncounterSystem {
     this.ambientTime = 0;
     this.subscriptions = [];
     this.bossDefeated = false;
+    this.directorMode = false;
 
     for (const arena of ARENAS) this.states.set(arena.id, this.makeState(arena.id));
     for (const id of Object.keys(ENCOUNTERS)) {
@@ -346,6 +347,11 @@ export class EncounterSystem {
       }
     }
 
+    // The director owns its spawns, waves, doors and captions. Running the
+    // autonomous clear logic alongside it produced false "ARENA CLEARED"
+    // banners in the next room while freshly scripted enemies were visible.
+    if (this.directorMode) return;
+
     for (const state of this.states.values()) this.updateState(state, dt);
 
     if (player && this.world?.getRoomAt) {
@@ -360,20 +366,44 @@ export class EncounterSystem {
     }
 
     this.ambientTime += dt;
-    if (Array.isArray(AMBIENT_SPAWNS)) {
-      for (const ambient of AMBIENT_SPAWNS) {
-        if (!ambient?.at || ambient.once === false) continue;
-        ambient._hellforgeElapsed = (ambient._hellforgeElapsed || 0) + dt;
-        if (!ambient._hellforgeSpawned && this.ambientTime >= (ambient.time ?? Infinity)) {
-          ambient._hellforgeSpawned = true;
-          const resolved = this.resolveSpawn(ambient.at, ambient.roomId || 'corridor');
-          this.enemies.spawn(ambient.type || 'imp', resolved.position, {
-            ...(ambient.options || {}),
-            passive: ambient.passive,
-            roomId: ambient.roomId || 'corridor'
-          });
+    const ambientDefinitions = Array.isArray(AMBIENT_SPAWNS)
+      ? AMBIENT_SPAWNS
+      : Object.entries(AMBIENT_SPAWNS || {}).map(([roomId, definition]) => ({ ...definition, roomId }));
+    for (const ambient of ambientDefinitions) {
+      if (!ambient?.enabled || ambient.once === false) continue;
+      if (ambient.activeOnly && !this.states.get(ambient.roomId)?.active) continue;
+      if (ambient.requiresBossPhase && (this.warden?.phase || 0) < ambient.requiresBossPhase) continue;
+      const alive = this.enemies.aliveCount(ambient.roomId);
+      if (alive >= (ambient.budget ?? 5)) continue;
+      ambient._hellforgeElapsed = (ambient._hellforgeElapsed || 0) + dt;
+      const interval = Array.isArray(ambient.interval)
+        ? ambient.interval[0] + (ambient.interval[1] - ambient.interval[0]) * 0.5
+        : ambient.interval ?? 6;
+      if (ambient._hellforgeElapsed < interval) continue;
+      ambient._hellforgeElapsed = 0;
+
+      const groups = ambient.groups || [];
+      const spawnId = this.world?.spawns
+        ? [...this.world.spawns.values()].filter(spawn => groups.includes(spawn.group))
+        : [];
+      if (!spawnId.length) continue;
+      const spawn = spawnId[Math.floor(this.rng.next() * spawnId.length)];
+      const types = ambient.types || [{ type: 'imp', weight: 1 }];
+      const totalWeight = types.reduce((sum, entry) => sum + (entry.weight || 1), 0);
+      let roll = this.rng.next() * totalWeight;
+      let selected = types[0]?.type || 'imp';
+      for (const entry of types) {
+        roll -= entry.weight || 1;
+        if (roll <= 0) {
+          selected = entry.type;
+          break;
         }
       }
+      const resolved = this.resolveSpawn(spawn.id, ambient.roomId);
+      this.enemies.spawn(selected, resolved.position, {
+        ...(ambient.options || {}),
+        roomId: ambient.roomId
+      });
     }
   }
 

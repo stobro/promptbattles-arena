@@ -114,18 +114,18 @@ export function createLavaMaterial(textures, variant = 'river') {
   const uniforms = shaderUniforms({
     uFlow: { value: new THREE.Vector2(flow[0], flow[1]) },
     uVariant: { value: variant === 'rift' ? 2 : variant === 'cracked' ? 1 : 0 },
-    uLavaBoost: { value: variant === 'rift' ? 1.45 : 1 }
+    uLavaBoost: { value: variant === 'rift' ? 1.1 : 0.9 }
   });
 
   const material = new THREE.MeshStandardMaterial({
-    color: variant === 'cracked' ? 0x5b2415 : 0x35130c,
-    roughness: 0.48,
-    metalness: 0.08,
+    color: variant === 'cracked' ? 0x35150e : 0x24100b,
+    roughness: 0.52,
+    metalness: 0.06,
     emissive: new THREE.Color(0xff2705),
     emissiveIntensity: RENDER_TUNING.lavaEmissiveIntensity,
-    envMapIntensity: 0.42
+    envMapIntensity: 0.28
   });
-  applyTextureSet(material, set, { normalScale: 1.25, aoMapIntensity: 0.55 });
+  applyTextureSet(material, set, { normalScale: 1.45, aoMapIntensity: 0.7 });
   material.userData.uniforms = uniforms;
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, uniforms);
@@ -149,31 +149,34 @@ ${GLSL_NOISE}`
       .replace(
         '#include <emissivemap_fragment>',
         `#include <emissivemap_fragment>
-vec3 hfP = vHfLavaWorld * vec3(0.32, 0.6, 0.32);
+vec3 hfP = vHfLavaWorld * vec3(0.38, 0.72, 0.38);
 hfP.xz += uFlow * uTime;
 float hfLarge = hfFbm3(hfP);
-float hfSmall = hfFbm3(hfP * 3.1 - vec3(uTime * 0.08, 0.0, uTime * 0.12));
-float hfVein = smoothstep(0.47, 0.73, hfLarge * 0.75 + hfSmall * 0.38);
-float hfCrust = smoothstep(0.52, 0.76, hfFbm3(hfP * 0.55 + 19.0));
-float hfHeat = clamp(hfVein + (1.0 - hfCrust) * 0.65, 0.0, 1.0);
-vec3 hfDeep = vec3(1.4, 0.035, 0.001);
-vec3 hfHot = vec3(5.5, 1.35, 0.09);
-vec3 hfWhite = vec3(7.0, 4.2, 1.1);
-vec3 hfLava = mix(hfDeep, hfHot, hfHeat);
-hfLava = mix(hfLava, hfWhite, pow(hfHeat, 5.0) * 0.5);
-float hfPulse = 0.88 + sin(uTime * 1.7 + hfLarge * 8.0) * 0.12;
-totalEmissiveRadiance = hfLava * hfPulse * uLavaBoost;
-diffuseColor.rgb = mix(vec3(0.018, 0.009, 0.007), vec3(0.23, 0.035, 0.008), hfHeat * 0.55);`
+float hfSmall = hfFbm3(hfP * 3.35 - vec3(uTime * 0.1, 0.0, uTime * 0.14));
+float hfFlowHeat = hfLarge * 0.78 + hfSmall * 0.38;
+float hfHeat = smoothstep(0.34, 0.72, hfFlowHeat);
+float hfCrust = smoothstep(0.43, 0.64, hfFbm3(hfP * 0.62 + vec3(17.0, 3.0, 9.0)));
+float hfCrack = smoothstep(0.64, 0.82, abs(hfSmall - 0.5) * 2.0 + hfHeat * 0.35);
+float hfPulse = 0.9 + sin(uTime * 1.65 + hfLarge * 9.0) * 0.1;
+vec3 hfDeep = vec3(0.34, 0.006, 0.001);
+vec3 hfOrange = vec3(2.45, 0.24, 0.008);
+vec3 hfGold = vec3(4.0, 1.05, 0.055);
+vec3 hfLava = mix(hfDeep, hfOrange, hfHeat);
+hfLava = mix(hfLava, hfGold, pow(hfHeat, 3.4) * 0.7);
+vec3 hfCrustGlow = vec3(0.065, 0.004, 0.001) * (0.5 + hfCrack);
+totalEmissiveRadiance = mix(hfLava, hfCrustGlow, hfCrust * 0.86) * hfPulse * uLavaBoost;
+vec3 hfRock = mix(vec3(0.009, 0.006, 0.005), vec3(0.045, 0.021, 0.012), hfSmall);
+diffuseColor.rgb = mix(vec3(0.08, 0.012, 0.003), hfRock, hfCrust * 0.9);`
       )
       .replace(
         '#include <roughnessmap_fragment>',
         `#include <roughnessmap_fragment>
-float hfRoughNoise = hfFbm3(vHfLavaWorld * 0.18 + vec3(uTime * 0.015, 7.0, 0.0));
-roughnessFactor = clamp(roughnessFactor + hfRoughNoise * 0.2 - 0.08, 0.16, 1.0);`
+float hfRoughNoise = hfFbm3(vHfLavaWorld * 0.65 + vec3(uTime * 0.02, 7.0, 0.0));
+roughnessFactor = clamp(roughnessFactor + hfRoughNoise * 0.28 - 0.05, 0.22, 0.96);`
       );
     material.userData.shader = shader;
   };
-  material.customProgramCacheKey = () => `hellforge-lava-${variant}`;
+  material.customProgramCacheKey = () => `hellforge-lava-crust-v2-${variant}`;
   return material;
 }
 
