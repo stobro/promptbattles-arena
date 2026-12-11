@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>HELLFORGE STATION</title>
+  <link rel="stylesheet" href="src/styles.css" />
+  <!--
+    Library import map: three.js pinned exactly at 0.180.0 as ES modules.
+    Every module in src/ imports 'three' or 'three/addons/...' and resolves
+    through this map; nothing else is ever fetched from a CDN.
+  -->
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <!-- The game renders full-window into this canvas; the HUD layers above it
+       are pure DOM (src/styles.css) and never obscure the action. -->
+  <canvas id="game"></canvas>
+
+  <!-- Entry point: builds the shared ctx, assembles renderer + postfx +
+       audio + level + entities + systems, starts the director-mode tour
+       immediately (the scene is alive within a second of load) and hands
+       over to free play. -->
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

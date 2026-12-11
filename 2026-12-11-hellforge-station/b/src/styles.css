@@ -1,0 +1,356 @@
+/* ============================================================================
+   src/styles.css — HUD, captions, crosshair, screens for HELLFORGE STATION.
+   The canvas stays full-bleed underneath; every element here is transparent
+   chrome on top of it. Clean sci-fi typography from a stacked system-font
+   treatment (no webfont download, no images).
+   ============================================================================ */
+
+:root {
+  --hud-fg: #cfe6ee;
+  --hud-dim: rgba(207, 230, 238, 0.6);
+  --hud-health: #ff4b3a;
+  --hud-health-hi: #ff7a5c;
+  --hud-armor: #58c8ff;
+  --hud-boss: #ff8b2a;
+  --hud-bg: rgba(6, 10, 14, 0.6);
+  --hud-line: rgba(207, 230, 238, 0.32);
+  --hud-font: "Rajdhani", "Bahnschrift", "DIN Alternate", "Arial Narrow",
+    "Segoe UI", sans-serif;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+html, body {
+  width: 100%; height: 100%;
+  overflow: hidden;
+  background: #000;
+  font-family: var(--hud-font);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+canvas#game {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  display: block;
+}
+
+/* ------------------------------------------------------------------ HUD */
+.hud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 10;
+  color: var(--hud-fg);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+/* -------------------------------------------------------------- vitals */
+.hud-vitals {
+  position: absolute;
+  left: 32px;
+  bottom: 28px;
+  width: 360px;
+}
+
+.bar {
+  position: relative;
+  height: 22px;
+  background: var(--hud-bg);
+  border: 1px solid var(--hud-line);
+  margin-top: 8px;
+  overflow: hidden;
+  transform: skewX(-12deg);
+}
+
+.bar-fill {
+  position: absolute;
+  left: 0; top: 0; bottom: 0;
+  width: 100%;
+  transition: width 0.12s ease-out;
+}
+
+.bar-fill.health { background: linear-gradient(90deg, #a81f14, var(--hud-health-hi)); }
+.bar-fill.armor { background: linear-gradient(90deg, #1d5f8a, var(--hud-armor)); }
+.bar-fill.boss  { background: linear-gradient(90deg, #7a3a06, var(--hud-boss)); }
+
+.bar.critical { animation: bar-pulse 0.7s ease-in-out infinite; }
+.bar-fill.critical { filter: saturate(2) brightness(1.3); }
+
+@keyframes bar-pulse {
+  0%, 100% { border-color: var(--hud-line); }
+  50% { border-color: var(--hud-health); box-shadow: 0 0 12px rgba(255, 75, 58, 0.35); }
+}
+
+.bar-num {
+  position: absolute;
+  right: 10px; top: 50%;
+  transform: translateY(-50%) skewX(12deg);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--hud-fg);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+}
+
+.vitals-label {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--hud-dim);
+  letter-spacing: 0.32em;
+  margin-top: 6px;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+}
+
+/* ----------------------------------------------------------------- ammo */
+.hud-ammo {
+  position: absolute;
+  right: 32px;
+  bottom: 28px;
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+}
+
+.weapon-icon {
+  opacity: 0.9;
+  margin-bottom: 6px;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.7));
+}
+
+.ammo-mag {
+  font-size: 56px;
+  font-weight: 700;
+  line-height: 0.9;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.8);
+  font-variant-numeric: tabular-nums;
+}
+
+.ammo-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  margin-bottom: 4px;
+}
+
+.ammo-reserve {
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--hud-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.ammo-type {
+  font-size: 12px;
+  color: var(--hud-dim);
+  letter-spacing: 0.3em;
+}
+
+/* ---------------------------------------------------------------- kills */
+.hud-kills {
+  position: absolute;
+  right: 32px;
+  top: 24px;
+  text-align: right;
+}
+
+.kills-label {
+  font-size: 12px;
+  color: var(--hud-dim);
+  letter-spacing: 0.4em;
+}
+
+.kills-num {
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.8);
+  font-variant-numeric: tabular-nums;
+}
+
+.kills-num.pop { animation: kill-pop 0.25s ease-out; }
+
+@keyframes kill-pop {
+  0% { transform: scale(1.45); color: var(--hud-boss); }
+  100% { transform: scale(1); color: var(--hud-fg); }
+}
+
+/* ----------------------------------------------------------- crosshair */
+.crosshair {
+  position: absolute;
+  left: 50%; top: 50%;
+  width: 0; height: 0;
+}
+
+.ch-tick {
+  position: absolute;
+  background: rgba(220, 240, 248, 0.85);
+  box-shadow: 0 0 2px rgba(0, 0, 0, 0.9);
+}
+
+.ch-up    { width: 2px; height: 8px; left: -1px; top: -14px; }
+.ch-down  { width: 2px; height: 8px; left: -1px; top: 6px; }
+.ch-left  { width: 8px; height: 2px; top: -1px; left: -14px; }
+.ch-right { width: 8px; height: 2px; top: -1px; left: 6px; }
+
+.ch-dot {
+  position: absolute;
+  width: 3px; height: 3px;
+  left: -1.5px; top: -1.5px;
+  border-radius: 50%;
+  background: rgba(255, 120, 90, 0.95);
+  box-shadow: 0 0 3px rgba(0, 0, 0, 0.9);
+}
+
+.ch-hit { position: absolute; left: 0; top: 0; opacity: 0; }
+
+.ch-hit.flash { animation: hit-flash 0.28s ease-out; }
+
+.ch-hit-tick {
+  position: absolute;
+  width: 2px; height: 9px;
+  background: #fff;
+  box-shadow: 0 0 4px rgba(255, 160, 80, 0.9);
+}
+
+.ch-hit-tick:nth-child(1) { transform: translate(-12px, -12px) rotate(45deg); }
+.ch-hit-tick:nth-child(2) { transform: translate(10px, -12px) rotate(-45deg); }
+.ch-hit-tick:nth-child(3) { transform: translate(-12px, 4px) rotate(-45deg); }
+.ch-hit-tick:nth-child(4) { transform: translate(10px, 4px) rotate(45deg); }
+
+@keyframes hit-flash {
+  0% { opacity: 1; transform: scale(1.25); }
+  100% { opacity: 0; transform: scale(1); }
+}
+
+/* ----------------------------------------------------- damage indicator */
+.dmg-arc {
+  position: absolute;
+  left: 50%; top: 50%;
+  width: 120px; height: 120px;
+  margin-left: -60px; margin-top: -60px;
+  opacity: 0;
+  transform: translate(-50%, -50%) rotate(0rad);
+}
+
+.dmg-arc::before {
+  content: "";
+  position: absolute;
+  left: 50%; top: -6px;
+  width: 54px; height: 12px;
+  margin-left: -27px;
+  border-top: 3px solid rgba(255, 60, 40, 0.9);
+  border-radius: 50% 50% 0 0 / 100% 100% 0 0;
+  filter: drop-shadow(0 0 6px rgba(255, 60, 40, 0.6));
+}
+
+.dmg-arc.flash { animation: dmg-flash 0.7s ease-out; }
+
+@keyframes dmg-flash {
+  0% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+/* -------------------------------------------------------------- caption
+   Section captions live in a band at the TOP of the screen (below the kill
+   counter line, above the crosshair zone) so they never cover the combat in
+   the middle of the frame. */
+.caption {
+  position: absolute;
+  left: 50%;
+  top: 9%;
+  transform: translateX(-50%);
+  width: min(900px, 86vw);
+  text-align: center;
+  opacity: 0;
+}
+
+.caption.show { opacity: 1; }
+
+.caption-inner span {
+  display: inline-block;
+  font-size: clamp(16px, 2.2vw, 26px);
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  color: var(--hud-fg);
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.85), 0 0 22px rgba(255, 110, 40, 0.25);
+  animation: letter-rise 0.5s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+
+@keyframes letter-rise {
+  0% { opacity: 0; transform: translateY(0.6em) scale(0.94); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.caption:not(.show) { transition: opacity 0.4s ease-out; }
+
+/* ------------------------------------------------------------- boss bar */
+.boss-wrap {
+  position: absolute;
+  left: 50%;
+  top: 24px;
+  width: min(560px, 60vw);
+  transform: translateX(-50%);
+  text-align: center;
+}
+
+.boss-label {
+  font-size: 12px;
+  letter-spacing: 0.5em;
+  color: var(--hud-boss);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
+  margin-bottom: 4px;
+}
+
+.boss-bar { height: 10px; }
+
+/* --------------------------------------------------------------- screens */
+.screen {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  background: radial-gradient(ellipse at center,
+    rgba(4, 6, 9, 0.82) 0%, rgba(2, 3, 5, 0.94) 100%);
+  color: var(--hud-fg);
+  text-transform: uppercase;
+  pointer-events: auto;
+}
+
+.screen-title {
+  font-size: clamp(34px, 6vw, 64px);
+  font-weight: 700;
+  letter-spacing: 0.28em;
+  text-shadow: 0 0 30px rgba(255, 120, 40, 0.35);
+}
+
+.screen-title.small { font-size: 40px; }
+
+.screen-sub {
+  font-size: clamp(12px, 1.6vw, 16px);
+  letter-spacing: 0.5em;
+  color: var(--hud-dim);
+}
+
+.screen-help { margin-top: 22px; text-align: center; }
+
+.help-line {
+  font-size: 12px;
+  letter-spacing: 0.18em;
+  color: var(--hud-dim);
+  line-height: 2;
+}
+
+/* Low-resolution / small windows: pull the HUD in a bit. */
+@media (max-width: 900px) {
+  .hud-vitals { width: 250px; left: 14px; bottom: 14px; }
+  .hud-ammo { right: 14px; bottom: 14px; }
+  .hud-kills { right: 14px; top: 12px; }
+  .ammo-mag { font-size: 42px; }
+}
