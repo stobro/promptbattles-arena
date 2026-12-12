@@ -15,7 +15,8 @@
     "playable": true
    }
   },
-  "video": null
+  "video": null,
+  "thumb": "thumb.jpg"
  },
  {
   "id": "2026-11-24-warranty-void-canyon-run",
@@ -33,7 +34,8 @@
     "playable": true
    }
   },
-  "video": "-c8SiiDt8aY"
+  "video": "-c8SiiDt8aY",
+  "thumb": "thumb.jpg"
  },
  {
   "id": "2026-11-28-pocket-kingdom-dash",
@@ -51,7 +53,8 @@
     "playable": true
    }
   },
-  "video": "n8rlEya8duQ"
+  "video": "n8rlEya8duQ",
+  "thumb": "thumb.jpg"
  },
  {
   "id": "2026-11-29-cartridge-zero",
@@ -69,7 +72,8 @@
     "playable": true
    }
   },
-  "video": "0pK6Fe_ELmg"
+  "video": "0pK6Fe_ELmg",
+  "thumb": "thumb.jpg"
  },
  {
   "id": "2026-12-01-fight-night-1995",
@@ -87,7 +91,8 @@
     "playable": true
    }
   },
-  "video": "BJbF3qlbNnE"
+  "video": "BJbF3qlbNnE",
+  "thumb": "thumb.jpg"
  },
  {
   "id": "2026-12-02-the-last-realm",
@@ -114,7 +119,8 @@
     "playable": true
    }
   },
-  "video": "v0eyEIm9m48"
+  "video": "v0eyEIm9m48",
+  "thumb": "thumb.jpg"
  },
  {
   "id": "2026-12-02-velocity-1994",
@@ -132,7 +138,8 @@
     "playable": true
    }
   },
-  "video": "c5TA__WfLnc"
+  "video": "c5TA__WfLnc",
+  "thumb": "thumb.jpg"
  },
  {
   "id": "2026-12-04-polygon-playground-96",
@@ -150,7 +157,8 @@
     "playable": true
    }
   },
-  "video": "eXPnE7M43WM"
+  "video": "eXPnE7M43WM",
+  "thumb": "thumb.jpg"
  },
  {
   "id": "2026-12-06-stormline",
@@ -168,7 +176,8 @@
     "playable": true
    }
   },
-  "video": "3XecE4OiOw4"
+  "video": "3XecE4OiOw4",
+  "thumb": "thumb.jpg"
  },
  {
   "id": "2026-12-08-vigil-of-ash",
@@ -186,7 +195,8 @@
     "playable": true
    }
   },
-  "video": "sl3uWEoBY2g"
+  "video": "sl3uWEoBY2g",
+  "thumb": "thumb.jpg"
  },
  {
   "id": "2026-12-11-hellforge-station",
@@ -204,12 +214,13 @@
     "playable": true
    }
   },
-  "video": "9jnG21TBG0c"
+  "video": "9jnG21TBG0c",
+  "thumb": "thumb.jpg"
  },
  {
   "id": "2026-12-11-the-game-the-box-promised-1987-2",
   "date": "2026-12-11",
-  "title": "Cinder Meridian",
+  "title": "Cinder Meridian: the game the 1987 Mega Man box promised",
   "prompt": "Attached is the painted box cover of an action game from 1987. Look at it closely. Ignore every word, logo and brand printed on it: only the painting counts.\n\nBuild the game that THIS PAINTING promises, exactly as a kid staring at the box in a shop in 1987 would have imagined it. The box boasts \"State-of-the-Art\" and \"High Resolution Graphics\", so take that literally and seriously: this is the game the cover advertised, not the 8-bit game that was actually in the box.\n\nWhat the painting shows, and the game must show too:\n- The hero: a stiff, slightly awkward middle-aged man in a bulky blue and yellow armoured suit with a round blue helmet, knees bent in a strange half-crouch, a small pistol in his hand. He is the playable character and must look just as odd, earnest and unathletic as he does on the cover: he is not cool, and that is the charm. His run, jump and shooting animations keep that awkward crouched stance.\n- The world: a strange futuristic city of pale domes, stepped towers, turrets and pipes under a dark sky, with palm trees, all standing on a glowing red neon perspective grid that runs to the horizon. Orange dome-shaped explosions burst on the ground around him.\n- The style: an airbrushed 1980s science-fiction paperback painting come to life: soft gradients, hard rim lights, saturated purple, orange, yellow and electric blue, the red neon grid always visible. Not pixel art, not retro: smooth, detailed, high resolution, as if the painting itself were moving.\n\nMake it a side-scrolling run-and-gun action game in that painted world: the hero runs, jumps, crouch-walks and fires his pistol at robots and gun turrets that come out of the domes and towers; palm trees sway, explosions throw orange domes of fire, things break apart. Three short zones (the grid plains with palm trees, the dome city, the stepped tower) and at the end a giant boss machine that rises out of the biggest dome.\n\nEverything is original: invent your own title, hero name, enemies, music and levels. Do not use the name printed on the box, its logos, or any character, enemy, level or tune from any existing game; nothing may be copied from the real game that shipped in this box. A title screen in the cover's style with your own title.\n\nMusic and sound: an original, fast, heroic chiptune-rock theme in a minor key with a galloping bass line and a soaring lead, the kind of tune a final fortress stage of a late-1980s action game would have, synthesised with the Web Audio API together with every sound effect. Your own melody: do not quote any existing tune.\n\nTechnical frame:\n- It runs in the browser at a steady 60 frames per second and fills the whole window edge to edge, with no black bars and no stretching, in any window shape (landscape or portrait); it looks right at 1440x1080 and resizing adapts at once. Render at full resolution: smooth shapes, gradients and glow, no chunky pixels.\n- No image or sound files: draw the hero, enemies, city and effects in code (canvas 2D paths and gradients, or WebGL), built from many shaded shapes so they look painted, not like flat geometric placeholders. The hero is large on screen (about a third of the screen height) and richly drawn: helmet, face, the yellow and blue armour plates, the pistol.\n- Controls shown on the title screen: arrow keys or WASD move, Down crouches, Z or Space jumps, X or J fires, Enter pauses.\n- Director mode is what the video shows. It starts on its own as soon as the page loads (and again whenever nobody has touched the controls for 3 seconds) and plays the real game through its real systems, the hero driven by an expert autopilot. It is cut like a trailer: only the best moments, the hero and the action always clearly in frame, never an empty screen, never too dark to read. A caption names each moment. Follow this timeline, measured from page load:\n  0-6 s: the title screen: the painted city, the red neon grid, your title; the hero stands in his awkward cover pose, pistol raised, an explosion blooms behind him.\n  6-20 s: the grid plains: he runs in his strange crouch past swaying palm trees, shoots walking robots apart, jumps over orange dome explosions.\n  20-34 s: the dome city: turrets pop out of the domes and fire, he ducks, shoots them, rides a moving platform between towers, a tower collapses behind him.\n  34-46 s: the stepped tower: he climbs it step by step under heavy fire, flying drones dive at him, a chain of explosions runs up the tower.\n  46-60 s: the boss: the biggest dome splits open and a giant machine rises and fills a large part of the screen; lasers, the hero fires up at it from his crouch, it breaks apart in a huge orange explosion, and he strikes the cover pose again as the victory screen appears.\n  After that it starts again.\n",
   "play_tip": "Arrows or WASD move, Down crouches, Z or Space jumps, X or J fires, Enter pauses.",
   "models": {
@@ -218,6 +229,8 @@
     "playable": true
    }
   },
-  "video": "YKcLk_Ly9E4"
+  "video": "YKcLk_Ly9E4",
+  "thumb": "thumb.jpg",
+  "format": "cover"
  }
 ]
