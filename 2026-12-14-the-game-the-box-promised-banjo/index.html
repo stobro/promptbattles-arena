@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Play the games · Prompt Battles</title>
+<style>
+:root { --a: #ff4b2b; --b: #38b6ff; --bg: #0c0c12; --ink: #f6f1e4; --dim: #a9a79c; --gold: #ffe14a; --black: #050508; }
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--ink); font: 17px/1.5 system-ui, "Segoe UI", sans-serif;
+  background-image: linear-gradient(102deg, rgba(255,75,43,.28), transparent 45%, transparent 55%, rgba(56,182,255,.26)); }
+main { max-width: 980px; margin: 0 auto; padding: 40px 16px 56px; text-align: center; }
+.kicker { color: var(--gold); font-weight: 800; letter-spacing: .3em; font-size: 14px; }
+h1 { margin: 10px 0 6px; font: 400 clamp(38px, 8vw, 76px)/1 Impact, "Arial Black", sans-serif; text-transform: uppercase; }
+.vs { color: var(--dim); font-weight: 700; margin-bottom: 30px; }
+.play { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+@media (max-width: 640px) { .play { grid-template-columns: 1fr; } }
+.play a, .play span { display: block; padding: 26px 16px; text-decoration: none; color: var(--black); font: 400 clamp(26px, 4.4vw, 40px)/1.05 Impact, "Arial Black", sans-serif;
+  text-transform: uppercase; box-shadow: 8px 8px 0 var(--black); border: 4px solid var(--ink); }
+.play a small { display: block; font: 800 15px/1.3 system-ui, sans-serif; letter-spacing: .25em; margin-bottom: 8px; }
+.play a.a { background: var(--a); } .play a.b { background: var(--b); }
+.play a:hover, .play a:focus-visible { filter: brightness(1.12); outline: 3px solid var(--gold); outline-offset: 3px; }
+.play span { background: transparent; color: var(--dim); border-style: dashed; box-shadow: none; font-size: 22px; }
+.tip { margin: 28px auto 0; max-width: 60ch; color: var(--gold); font-weight: 700; }
+.links { margin-top: 26px; display: flex; gap: 22px; justify-content: center; flex-wrap: wrap; }
+.links a { color: var(--ink); font-weight: 700; }
+details { margin: 30px auto 0; max-width: 72ch; text-align: left; color: var(--dim); }
+summary { cursor: pointer; color: var(--ink); font-weight: 700; }
+details p { white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<main>
+  <div class="kicker">PROMPT BATTLES · PLAY BOTH GAMES</div>
+  <h1 id="title">Loading…</h1>
+  <div class="vs" id="vs">Same prompt, one shot, written entirely by AI.</div>
+  <div class="play" id="play"></div>
+  <div class="tip" id="tip"></div>
+  <div class="links"><a id="watch" hidden>Watch the battle on YouTube</a><a href="../">All battles</a></div>
+  <details id="prompt" hidden><summary>The exact prompt both AIs got</summary><p></p></details>
+</main>
+<script>
+const id = location.pathname.replace(/\/(index\.html)?$/, "").split("/").pop();
+const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+fetch("../episodes.json", { cache: "no-store" }).then(r => r.json()).then(eps => {
+  const ep = eps.find(e => e.id === id);
+  if (!ep) { document.getElementById("title").textContent = "Battle not found"; return; }
+  document.title = ep.title + " · Play both games";
+  document.getElementById("title").textContent = ep.title;
+  const keys = Object.keys(ep.models).sort((x, y) => (ep.models[x].rank || 0) - (ep.models[y].rank || 0) || x.localeCompare(y));
+  const many = keys.length > 2;
+  const solo = keys.length === 1;      // one model, one game (a game built from a box cover)
+  document.getElementById("vs").textContent = solo ? ep.models[keys[0]].label + " · written entirely by AI"
+    : (many ? keys.length + " AIs" : ep.models.a.label + " vs " + ep.models.b.label) + " · same prompt, one shot, written entirely by AI";
+  if (solo) document.title = ep.title + " · Play the game";
+  if (many) document.querySelector(".kicker").textContent = "PROMPT BATTLES · PLAY ALL " + keys.length + " GAMES";
+  const play = document.getElementById("play");
+  for (const k of keys) {
+    const m = ep.models[k];
+    const head = m.rank ? "#" + m.rank + (m.score != null ? " · " + m.score + "/50" : "") + " · PLAY" : "PLAY";
+    if (m.playable) { const a = el("a", many ? "" : k); a.href = k + ".html"; if (m.colour) a.style.background = m.colour;
+      a.append(el("small", "", head), document.createTextNode(m.label)); play.append(a); }
+    else play.append(el("span", "", m.label + " shipped nothing"));
+  }
+  if (ep.play_tip) document.getElementById("tip").textContent = "How to play: " + ep.play_tip;
+  if (ep.video) { const w = document.getElementById("watch"); w.href = "https://youtu.be/" + ep.video; w.hidden = false; }
+  const d = document.getElementById("prompt"); d.querySelector("p").textContent = ep.prompt; d.hidden = false;
+});
+</script>
+</body>
+</html>
