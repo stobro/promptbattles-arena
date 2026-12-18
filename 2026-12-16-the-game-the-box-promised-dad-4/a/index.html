@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>HOME BY SIX</title>
+<meta name="description" content="The city is being repossessed. Dinner is at six. A run-and-gun about a tired father on a Tuesday.">
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"
+  }
+}
+</script>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    /* the colours of the painting, so that even the first instant is not black */
+    background: linear-gradient(#2a3fb0 0%, #7a4fc8 45%, #f29a4a 78%, #ffc928 100%);
+    overscroll-behavior: none;
+    touch-action: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  canvas#game {
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    display: block;
+    outline: none;
+  }
+  #hud {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    pointer-events: none;
+    overflow: hidden;
+  }
+  #fail, noscript {
+    position: fixed;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 20;
+    max-width: min(30em, 84vw);
+    padding: 1.2em 1.5em;
+    border-radius: 0.5em;
+    background: rgba(14, 18, 66, 0.9);
+    color: #fff;
+    font: 700 16px/1.45 "Helvetica Neue", Helvetica, Arial, system-ui, sans-serif;
+    text-align: center;
+  }
+
+  /* ---- HUD refinements (the base sheet comes from src/ui/hud.js; these rules win) ---- */
+  .hb-root {
+    --u: clamp(9px, 1.5vmin, 17px);
+    font-family: "Helvetica Neue", Helvetica, Arial, system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  .hb-disp {
+    font-family: "Arial Black", "Helvetica Neue", Impact, "Segoe UI Black", system-ui, sans-serif;
+    font-weight: 900;
+    font-style: italic;
+    letter-spacing: -0.01em;
+  }
+  .hb-vitals, .hb-pay, .hb-shift { filter: drop-shadow(0 0.1em 0.35em rgba(10, 8, 40, 0.45)); }
+  .hb-score { text-shadow: 0.05em 0.05em 0 #1d3b9a, 0 0.1em 0.4em rgba(10, 8, 40, 0.7); }
+  .hb-clock { letter-spacing: 0.02em; }
+  .hb-chip { backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
+
+  /* title block: beside the hero, on a soft scrim so that it reads over the burning city */
+  .hb-title { padding: 1.2em 1.4em 1.3em; }
+  .hb-title::before {
+    content: "";
+    position: absolute;
+    inset: -8% -12% -8% -6%;
+    z-index: -1;
+    background: radial-gradient(ellipse at 55% 50%, rgba(14, 12, 60, 0.62) 0%, rgba(14, 12, 60, 0.36) 55%, rgba(14, 12, 60, 0) 78%);
+    pointer-events: none;
+  }
+  .hb-title-name { text-transform: uppercase; }
+  .hb-title-name > div:last-child { color: #fff; text-shadow: 0.045em 0.045em 0 #d9342b, 0.09em 0.09em 0 rgba(10, 8, 40, 0.55); }
+  .hb-title-credit { color: #cfd6ff; }
+  .hb-title-tag { text-shadow: 0 0.08em 0.4em rgba(10, 8, 40, 0.85); }
+  .hb-ctls { border-left: 0.3em solid #f2b21a; }
+  .hb-ctls span { color: #eef0ff; font-weight: 600; }
+
+  /* captions: the lower third */
+  .hb-caption-main { box-shadow: 0.18em 0.18em 0 rgba(29, 59, 154, 0.9); }
+  .hb-caption-sub { border-left: 0.25em solid #f2b21a; }
+
+  /* call card, boss bar, pay slip */
+  .hb-call { box-shadow: 0 0.4em 1.2em rgba(10, 8, 40, 0.45); }
+  .hb-call-line { font-weight: 600; }
+  .hb-boss-name { text-shadow: 0.05em 0.05em 0 #2a0a3a, 0 0.1em 0.4em rgba(10, 8, 40, 0.7); }
+  .hb-boss-track i { box-shadow: 0 0 0.8em rgba(255, 45, 85, 0.7); }
+  .hb-payslip h3 { border-bottom: 2px solid #2a2630; padding-bottom: 0.25em; }
+  .hb-pause { backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+  .hb-pause .hb-ctls { margin-top: 1.4em; text-align: left; }
+
+  /* portrait and small windows */
+  .hb-portrait .hb-title { padding: 0.6em 0.4em; }
+  .hb-portrait .hb-title::before {
+    inset: -6% -10% -18% -10%;
+    background: linear-gradient(rgba(14, 12, 60, 0.66) 0%, rgba(14, 12, 60, 0.45) 70%, rgba(14, 12, 60, 0) 100%);
+  }
+  .hb-portrait .hb-title-tag { margin: 0.35em 0 0.5em; }
+  .hb-portrait .hb-ctls { font-size: 0.82em; }
+  .hb-portrait .hb-boss { width: 86vw; }
+  .hb-portrait .hb-caption { left: 1em; bottom: 5.4em; }
+  .hb-portrait .hb-caption-main { font-size: 1.6em; }
+  .hb-portrait .hb-call { right: 1em; width: min(19em, 78vw); }
+  @media (max-height: 520px) {
+    .hb-title-tag, .hb-title-sub { display: none; }
+    .hb-ctls { font-size: 0.8em; margin-top: 0.5em; }
+    .hb-title-prompt { margin-top: 0.5em; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .hb-title-prompt, .hb-lumbar.is-on { animation: none; }
+  }
+</style>
+</head>
+<body>
+<canvas id="game" tabindex="0" aria-label="HOME BY SIX, an action game"></canvas>
+<div id="hud"></div>
+<noscript>HOME BY SIX needs JavaScript. Walt would turn it on without complaining.</noscript>
+<script>
+  // If the modules never arrive (the CDN is unreachable, the browser is too old) or the boot
+  // throws, say so instead of leaving an empty sky. Once the game runs (window.__game), this
+  // keeps quiet; src/main.js removes a message that turned out to be a false alarm.
+  (function () {
+    function say(detail) {
+      if (window.__game || document.getElementById('fail')) return;
+      var d = document.createElement('div');
+      d.id = 'fail';
+      d.textContent = 'HOME BY SIX could not clock in. It needs a current browser with WebGL 2 and a connection to cdn.jsdelivr.net for three.js.' +
+        (detail ? ' (' + detail + ')' : '');
+      document.body.appendChild(d);
+    }
+    window.addEventListener('error', function (e) {
+      if (window.__game || !e) return;
+      var t = e.target;
+      if (t && t.tagName === 'SCRIPT') say('a script did not load');
+      else if (e.message) say(String(e.message).slice(0, 140));
+    }, true);
+  })();
+</script>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

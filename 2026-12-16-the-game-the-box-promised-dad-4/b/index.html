@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1c48c4">
+  <meta name="description" content="Home by Six. The city is being repossessed. Dinner is at six.">
+  <title>Home by Six</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M4 19a12 12 0 0 1 24 0v5H4z' fill='%232a62e0'/%3E%3Cpath d='M13 7.500h6V18h-6z' fill='%23ffc926'/%3E%3Cpath d='M9 18h14v8H9z' fill='%23e0a883'/%3E%3Cpath d='M11 21h4M17 21h4' stroke='%23332244' stroke-width='1.500'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"
+    }
+  }
+  </script>
+
+  <style>
+    /* The HUD brings its own style sheet in the cascade layer "hud" (src/ui/hud.js).
+       What stands here is the page itself, and it wins over that layer. */
+    html,
+    body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      overscroll-behavior: none;
+      /* The sky of the title, until the first frame is there */
+      background: linear-gradient(#0c2c9e 0%, #2c6ce0 42%, #ffc48a 62%, #4a2a80 63%, #241458 100%) fixed;
+      color: #fff8e6;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    #game {
+      position: fixed;
+      inset: 0;
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      height: 100dvh;
+      outline: none;
+      touch-action: none;
+    }
+
+    #ui {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    #notice {
+      position: fixed;
+      inset: auto 0 0 0;
+      z-index: 2;
+      margin: 0;
+      padding: 1em 1.5em;
+      background: #fff7e0;
+      color: #22264e;
+      font: 600 16px/1.45 "Courier New", Consolas, monospace;
+    }
+
+    #notice[hidden] {
+      display: none;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      #ui * {
+        animation-duration: 0.01s !important;
+        animation-iteration-count: 1 !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game" tabindex="0" aria-label="Home by Six, an action game"></canvas>
+  <div id="ui"></div>
+  <p id="notice" role="alert" hidden></p>
+  <noscript>
+    <p style="position:fixed;inset:auto 0 0 0;margin:0;padding:1em 1.5em;background:#fff7e0;color:#22264e;font:600 16px/1.45 monospace">
+      This game needs JavaScript. Len needs a holiday. Only one of these can be arranged.
+    </p>
+  </noscript>
+
+  <script>
+    // Says so if the game cannot begin, instead of leaving an empty sky.
+    (function () {
+      var notice = document.getElementById('notice');
+      window.showNotice = function (text) {
+        notice.textContent = text;
+        notice.hidden = false;
+      };
+      var probe = document.createElement('canvas');
+      if (!window.WebGL2RenderingContext || !probe.getContext('webgl2')) {
+        window.showNotice('This browser has no WebGL 2, or it is switched off. Please turn on hardware acceleration and reload the page.');
+      }
+    })();
+  </script>
+  <script type="module" src="./src/main.js" onerror="showNotice('The game could not be loaded. Please check the connection and reload the page.')"></script>
+</body>
+</html>
